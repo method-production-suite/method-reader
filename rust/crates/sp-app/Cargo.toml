@@ -34,11 +34,11 @@ wuff = "0.2.9"
 # The system's UI face is read from disk at start (src/fonts.rs); this is
 # the reader egui itself parses fonts with, asked first so a face egui
 # could not parse is never handed to it.
-skrifa = "0.48"
+skrifa = "0.50"
 # The engine's answers keep the CLI's --json shape (see src/engine.rs).
 serde_json = "1"
 # Native file dialogs: open a screenplay, pick a folder, save a copy.
-rfd = "0.17.2"
+rfd = "0.18.0"
 # Reduce Motion and light/dark from the OS on Mac, Windows and Linux.
 mundy = { version = "0.2.3", default-features = false, features = ["async-io", "callback", "color-scheme", "reduced-motion"] }
 unicode-normalization = "0.1"
@@ -50,7 +50,7 @@ blitz-html = { git = "https://github.com/DioxusLabs/blitz", rev = "45496d9288b06
 blitz-paint = { git = "https://github.com/DioxusLabs/blitz", rev = "45496d9288b063719ebeae4e0761273f7881b3d7", version = "0.3.0-beta.2" }
 blitz-traits = { git = "https://github.com/DioxusLabs/blitz", rev = "45496d9288b063719ebeae4e0761273f7881b3d7", version = "0.3.0-beta.2" }
 anyrender_vello_cpu = "0.18"
-parley = "0.12"
+parley = "0.13"
 data-url = "0.3"
 cpal = "0.18"
 # The suite's updater (transport, swap, restart, engine gate), and what
@@ -88,4 +88,4 @@ muda = "0.21"
 # compile (the full run, 2026-11-02 onward). Asking 0.12 for dlopen too makes
 # the two agree. Goes when the two settle on one fontique.
 [target.'cfg(target_os = "linux")'.dependencies]
-fontique = { version = "0.12", default-features = false, features = ["fontconfig-dlopen"] }
+fontique = { version = "0.13", default-features = false, features = ["fontconfig-dlopen"] }
