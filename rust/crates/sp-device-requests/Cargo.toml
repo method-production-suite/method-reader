@@ -19,7 +19,7 @@ serde_json.workspace = true
 
 # workers-rs only where it runs: the native build and tests never link it.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-worker = { version = "0.8.7", features = ["d1"] }
+worker = { version = "0.9.0", features = ["d1"] }
 
 [dev-dependencies]
 tempfile = "3"
