@@ -11,3 +11,4 @@
 #     override", then who approved it, when, and "release vX.Y.Z". The release workflow
 #     honours it for that tag only.
 # Remove a line once the version is 14 days old.
+cookie 0.18.3  # RUSTSEC-2026-0594: private cookies encrypted with OS-generated nonces; ages-out 2026-12-07
