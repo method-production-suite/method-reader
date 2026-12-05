@@ -26,7 +26,7 @@ doc = false
 
 [dependencies]
 # Look-behind, for Python textwrap's word separator (src/fixture/textwrap.rs).
-fancy-regex = "0.19"
+fancy-regex = "0.20"
 # zlib-rs at level 9 deflates make-fixture's pictures byte for byte as zlib 1.2.12 does.
 flate2.workspace = true
 regex.workspace = true
@@ -74,4 +74,4 @@ tar.workspace = true
 [target.'cfg(unix)'.dependencies]
 # Safe kill(2): SIGTERM before SIGKILL, and "is that pid alive" for the
 # capture's library marker.
-nix = { version = "0.31", default-features = false, features = ["signal"] }
+nix = { version = "0.32", default-features = false, features = ["signal"] }
