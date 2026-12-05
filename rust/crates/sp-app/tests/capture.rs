@@ -531,14 +531,24 @@ fn the_read_shot_is_the_same_book_on_read_with_its_scene_index() {
     assert!(refused.lock().unwrap().is_empty(), "{:?}", refused.lock());
 }
 
+/// The fake library's root: an absolute path on this platform, as the
+/// guard only lets through a folder with an absolute path inside the
+/// library ("/library" is not absolute on Windows: no drive).
+const LIBRARY: &str = if cfg!(windows) { r"C:\library" } else { "/library" };
+
+/// The demo script's folder in that library.
+fn field_station_folder() -> String {
+    format!("{LIBRARY}{}Field Station", std::path::MAIN_SEPARATOR)
+}
+
 /// The capture's window on a fake engine whose library is the scratch
 /// one, so the guard lets its report through.
 fn library_window() -> (Window, Arc<std::sync::Mutex<Vec<String>>>, Arc<FakeEngine>) {
     let fake = Arc::new(FakeEngine::new());
-    let folder = "/library/Field Station";
+    let folder = field_station_folder();
     fake.always(
         "library",
-        sp_app::engine::Reply::ok(serde_json::json!({"ok": true, "root": "/library",
+        sp_app::engine::Reply::ok(serde_json::json!({"ok": true, "root": LIBRARY,
         "scripts": [{
             "folder": folder, "name": "Field Station", "title": "FIELD STATION",
             "source": "/scripts/field-station.pdf", "sourceExists": true,
@@ -548,7 +558,7 @@ fn library_window() -> (Window, Arc<std::sync::Mutex<Vec<String>>>, Arc<FakeEngi
             "others": [], "settings": null,
         }]})),
     );
-    let guard = Guard::new(fake.clone(), demo(), PathBuf::from("/library"));
+    let guard = Guard::new(fake.clone(), demo(), PathBuf::from(LIBRARY));
     let refused = guard.refused();
     let app = App::new(Arc::new(guard), Mode::Threads, capture_host());
     let mut h = Harness::builder()
@@ -567,7 +577,7 @@ fn the_library_shot_is_the_demo_scripts_row_with_its_report_open() {
     assert_eq!(app.surface, Surface::Library);
     assert_eq!(
         app.library.report_for.as_deref(),
-        Some("/library/Field Station")
+        Some(field_station_folder().as_str())
     );
     assert!(matches!(app.library.report, Some(Ok(_))));
     assert_eq!(fake.calls_of("library-report").len(), 1);

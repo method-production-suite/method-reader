@@ -46,6 +46,19 @@ Release go-aheads:
   were accepted here: they held the old program name and the save-kindle
   line that called the AZW3 beta (#109), and nothing else changed.
 
+Open decision:
+
+- **The name a book gets on a reader** (2026-12-05). Today a book sent
+  to a reader is named after its PDF, so two different scripts whose PDFs
+  share a name land on the same file: the second replaces the first, and
+  on a Kindle the first book's reading position and notes move to the
+  second. Recommendation: name the copy on the reader after the script's
+  library folder instead. That folder is already the PDF's name for
+  almost every script and gains a short code only when another script
+  already has that name, so most books keep the name they have today and
+  only the clashing one changes. Not built, because it changes file names
+  people see on their readers.
+
 Built on the recommendation (reversible):
 
 - **Sending a made book opens it as the open book** (2026-11-06, for Sides).
@@ -262,6 +275,17 @@ In order. Each is one small pull request.
   pdf.js 6.3.289 on purpose, so its numbers stay what the parser was tuned
   on, but the libraries that read untrusted PDFs and images are kept current
   under the 14-day crate-age check and `cargo deny`.
+- **The suite's shared libraries, weighed against Method Reader's own**
+  (2026-12-05). The suite now takes general plumbing from craft-libs at
+  one pinned commit. Each of these is compared with the code Method Reader
+  already has, on the committed fixtures and the real-script corpus, and
+  swapped in only where it is better: craft-pdf's reader (hayro, which
+  sp-pdf already reads files with) for PDF to script, craft-epub against
+  sp-epub's writer, craft-zip against the zip handling in sp-epub and
+  sp-azw3, and craft-sniff against how a dropped file's type is told.
+  sp-pdf keeps reproducing pdf.js, whatever reads the file underneath, and
+  the AZW3 writer (sp-azw3, GPL) stays here. The findings, crate by crate,
+  go to the suite before any swap.
 
 ## Next
 
