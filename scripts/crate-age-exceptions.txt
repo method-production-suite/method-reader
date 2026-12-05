@@ -12,3 +12,4 @@
 #     honours it for that tag only.
 # Remove a line once the version is 14 days old.
 cookie 0.18.3  # RUSTSEC-2026-0594: private cookies encrypted with OS-generated nonces; ages-out 2026-12-07
+pin-project-lite 0.2.19  # ages-out 2026-12-16: every earlier 0.2.x is yanked upstream (no RUSTSEC id), so no version old enough remains
