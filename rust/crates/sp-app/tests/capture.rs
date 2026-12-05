@@ -534,7 +534,11 @@ fn the_read_shot_is_the_same_book_on_read_with_its_scene_index() {
 /// The fake library's root: an absolute path on this platform, as the
 /// guard only lets through a folder with an absolute path inside the
 /// library ("/library" is not absolute on Windows: no drive).
-const LIBRARY: &str = if cfg!(windows) { r"C:\library" } else { "/library" };
+const LIBRARY: &str = if cfg!(windows) {
+    r"C:\library"
+} else {
+    "/library"
+};
 
 /// The demo script's folder in that library.
 fn field_station_folder() -> String {
