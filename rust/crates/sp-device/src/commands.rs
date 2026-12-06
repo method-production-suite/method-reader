@@ -7,14 +7,14 @@ use crate::camera_import::{CAMERA_IMPORT_NOTE, CameraImportDeps, with_camera_imp
 use crate::error::{CliError, ErrorCode};
 use crate::list::{ListDevicesOptions, list_devices};
 use crate::mtp::{
-    HelperLocation, MTP_PUT_TIMEOUT, MtpPutAnswer, mtp_helper_path, put_to_mtp_kindle,
+    HelperLocation, MTP_PUT_TIMEOUT, MtpPutAnswer, mtp_helper_path, put_to_mtp_kindle_as,
 };
 use crate::process::{Platform, Runner, SpawnRunner};
 use crate::remarkable::{
     HttpClient, REMARKABLE_ENDPOINT, UreqClient, not_accepted_message, remarkable_accepts,
-    upload_to_remarkable,
+    upload_to_remarkable_as,
 };
-use crate::transfer::copy_to_device;
+use crate::transfer::copy_to_device_as;
 use crate::types::{ConnectedDevice, DeviceKind, Transport, device_id};
 use serde::Serialize;
 use sp_fsutil::nodepath::host;
@@ -165,6 +165,12 @@ impl Default for MtpSend<'_> {
 pub struct SendOptions<'a> {
     /// An EXISTING file: `send` never converts.
     pub file: String,
+    /// The book's file name on the reader. None: the file's own name. The
+    /// engine gives the script folder's name (sp-engine's
+    /// `reader_file_name`), so two scripts whose PDFs share a name do not
+    /// land on one file. Only a plain file name counts: one with a folder
+    /// in it, or `.`/`..`, is ignored for the file's own.
+    pub name: Option<String>,
     /// The id `devices` reports. None: the single connected device.
     pub device_id: Option<String>,
     pub list: ListDevicesOptions<'a>,
@@ -184,6 +190,7 @@ impl<'a> SendOptions<'a> {
     pub fn new(file: impl Into<String>, remember: &'a dyn Fn(&str)) -> SendOptions<'a> {
         SendOptions {
             file: file.into(),
+            name: None,
             device_id: None,
             list: ListDevicesOptions::default(),
             http: &UreqClient,
@@ -191,6 +198,17 @@ impl<'a> SendOptions<'a> {
             camera_import: None,
             remember,
         }
+    }
+}
+
+/// The file name the book takes on the reader: [`SendOptions::name`] when
+/// it is a plain file name, else the file's own.
+pub fn name_on_reader(options: &SendOptions) -> String {
+    match options.name.as_deref() {
+        Some(n) if !n.is_empty() && n != "." && n != ".." && !n.contains(['/', '\\']) => {
+            n.to_owned()
+        }
+        _ => host::basename(&options.file),
     }
 }
 
@@ -236,8 +254,13 @@ pub fn send_command(options: &SendOptions) -> Result<SendResult, CliError> {
             .remarkable_endpoint
             .as_deref()
             .unwrap_or(REMARKABLE_ENDPOINT);
-        upload_to_remarkable(options.http, &options.file, endpoint)
-            .map_err(|e| CliError::new(ErrorCode::SendFailed, e.message))?;
+        upload_to_remarkable_as(
+            options.http,
+            &options.file,
+            &name_on_reader(options),
+            endpoint,
+        )
+        .map_err(|e| CliError::new(ErrorCode::SendFailed, e.message))?;
         (options.remember)("remarkable");
         return Ok(SendResult {
             device: identity,
@@ -252,7 +275,7 @@ pub fn send_command(options: &SendOptions) -> Result<SendResult, CliError> {
         return send_to_mtp_kindle(options, &device, identity);
     }
 
-    let destination = copy_to_device(&options.file, &device)
+    let destination = copy_to_device_as(&options.file, &name_on_reader(options), &device)
         .map_err(|e| CliError::new(ErrorCode::SendFailed, e.to_string()))?;
     (options.remember)(&format!("device:{}", device.kind.as_str()));
     Ok(SendResult {
@@ -289,11 +312,12 @@ fn send_to_mtp_kindle(
         None => mtp_helper_path(&HelperLocation::host()),
     };
     let copy = |paused: bool| {
-        put_to_mtp_kindle(
+        put_to_mtp_kindle_as(
             helper.as_deref(),
             options.mtp.run,
             &serial,
             &options.file,
+            &name_on_reader(options),
             paused.then_some(RELEASE_WAIT),
             options.mtp.timeout,
         )

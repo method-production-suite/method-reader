@@ -71,7 +71,13 @@ What else goes with the book:
 
 ## Adding and replacing
 
-Adding is `send`, unchanged: it already replaces a same-named copy. In the
+Adding is `send`, unchanged: it already replaces a same-named copy. A book
+from the library goes onto the reader under its script folder's name
+(2026-12-05): the PDF's name for almost every script, and the coded folder
+name (`Field Station-1a2b3c4d`) for a second script whose PDF has the same
+name, so the two never land on one file. Sides and lines in bold keep their
+ending (`Field Station-1a2b3c4d sides - MARA.epub`). A file chosen from
+outside the library keeps its own name. In the
 window, replacing is the send panel's own copy button for the script on
 screen (convert it again, then copy it), and an open list looks again after
 every send, so the new copy shows. A button that sends any book in the

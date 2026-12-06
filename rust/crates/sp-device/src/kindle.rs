@@ -28,10 +28,19 @@ pub fn is_kindle_volume(volume: &str) -> bool {
 /// copy. Returns the destination path. The folder is made if it is missing
 /// (a no-op on any real Kindle, which is_kindle_volume guarantees has one).
 pub fn copy_to_kindle_volume(file: &str, volume: &str) -> Result<String, NodeIoError> {
+    copy_to_kindle_volume_as(file, &host::basename(file), volume)
+}
+
+/// [`copy_to_kindle_volume`], the copy called `name` (a plain file name).
+pub fn copy_to_kindle_volume_as(
+    file: &str,
+    name: &str,
+    volume: &str,
+) -> Result<String, NodeIoError> {
     let dest_dir = host::join(&[volume, "documents"]);
     refuse_link(&dest_dir)?;
     make_dir_all(&dest_dir)?;
-    let dest = host::join(&[&dest_dir, &host::basename(file)]);
+    let dest = host::join(&[&dest_dir, name]);
     sp_fsutil::replace_file(Path::new(file), Path::new(&dest))?;
     Ok(dest)
 }

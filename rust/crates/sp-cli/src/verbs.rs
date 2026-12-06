@@ -752,6 +752,9 @@ fn send(io: &mut Io, pos: &[String], parsed: &Parsed) -> Run {
     }
     let remember = |key: &str| remember_route(key, None);
     let mut options = sp_device::commands::SendOptions::new(pos[0].clone(), &remember);
+    // A library book goes by its script folder's name on the reader, so two
+    // scripts whose PDFs share a name never land on one file there.
+    options.name = Some(sp_engine::library::reader_file_name(&pos[0]));
     options.device_id = parsed.string("device").map(str::to_owned);
     options.list = device_seams(false);
     options.camera_import = Some(camera_import());
