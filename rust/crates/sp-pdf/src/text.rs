@@ -44,7 +44,7 @@ const IDENTITY: [f64; 6] = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
 enum FName {
     Null,
     Undefined,
-    Name(String),
+    Name(Rc<str>),
 }
 
 #[derive(Clone)]
@@ -254,7 +254,7 @@ impl<'x, 'p> TextExtractor<'x, 'p> {
             match operation.op {
                 Op::SetFont => {
                     let font_name_arg = match args.first() {
-                        Some(Obj::Name(n)) => FName::Name(n.to_string()),
+                        Some(Obj::Name(n)) => FName::Name(n.clone()),
                         _ => FName::Undefined,
                     };
                     let font_size_arg = args.get(1).map(js_to_number).unwrap_or(f64::NAN);
@@ -268,7 +268,7 @@ impl<'x, 'p> TextExtractor<'x, 'p> {
                     sm.state.font_name = font_name_arg.clone();
                     sm.state.font_size = font_size_arg;
                     let name = match &font_name_arg {
-                        FName::Name(n) => Some(n.as_str()),
+                        FName::Name(n) => Some(&**n),
                         _ => None,
                     };
                     self.handle_set_font(&mut sm.state, name, None, resources);
@@ -875,15 +875,19 @@ impl<'x, 'p> TextExtractor<'x, 'p> {
             }
             return Ok(());
         }
-        let glyphs = font.chars_to_glyphs(self.xref, chars);
+        let xref = self.xref;
+        let mut glyphs = font.chars_to_glyphs(xref, chars).peekable();
         let scale = sm.state.font_matrix.first().copied().unwrap_or(f64::NAN) * sm.state.font_size;
-        let ii = glyphs.len();
-        for (i, glyph) in glyphs.iter().enumerate() {
+        while let Some(glyph) = glyphs.next() {
             if glyph.category.is_invisible_format_mark {
                 continue;
             }
-            let mut char_spacing =
-                base_char_spacing + if i + 1 == ii { extra_spacing } else { 0.0 };
+            let mut char_spacing = base_char_spacing
+                + if glyphs.peek().is_none() {
+                    extra_spacing
+                } else {
+                    0.0
+                };
             let mut glyph_width = glyph.width;
             if font.vertical {
                 glyph_width = match glyph.vmetric {
@@ -938,6 +942,8 @@ impl<'x, 'p> TextExtractor<'x, 'p> {
             if run.save_last_char(&glyph.unicode) {
                 run.chunk.str.push(" ".to_string());
             }
+            // What keeping it takes, on top of what reading it did.
+            xref.spend(32 + glyph.unicode.len() as u64);
             run.chunk.str.push(glyph.unicode.clone());
             if char_spacing != 0.0 && !char_spacing.is_nan() {
                 if !font.vertical {

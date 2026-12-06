@@ -568,12 +568,7 @@ impl<'x, 'p> OpListBuilder<'x, 'p> {
                     let Some(Obj::Stream(s)) = args.first() else {
                         continue;
                     };
-                    let key = pre
-                        .parser
-                        .inline_keys
-                        .iter()
-                        .find(|(p, _)| *p == Rc::as_ptr(s))
-                        .map(|(_, k)| k.clone());
+                    let key = pre.parser.inline_keys.get(&Rc::as_ptr(s)).cloned();
                     if let Some(k) = &key
                         && let Some(c) = local_images.get(k).cloned()
                     {
@@ -598,7 +593,6 @@ impl<'x, 'p> OpListBuilder<'x, 'p> {
                     let chars = str_chars(args.first());
                     let text: String = font
                         .chars_to_glyphs(xref, &chars)
-                        .into_iter()
                         .map(|g| g.unicode)
                         .collect();
                     self.ops.push(PageOp::ShowText { text });
@@ -638,7 +632,6 @@ impl<'x, 'p> OpListBuilder<'x, 'p> {
                     let chars = str_chars(args.first());
                     let text: String = font
                         .chars_to_glyphs(xref, &chars)
-                        .into_iter()
                         .map(|g| g.unicode)
                         .collect();
                     self.ops.push(PageOp::ShowText { text });
@@ -651,7 +644,6 @@ impl<'x, 'p> OpListBuilder<'x, 'p> {
                     let chars = str_chars(args.get(2));
                     let text: String = font
                         .chars_to_glyphs(xref, &chars)
-                        .into_iter()
                         .map(|g| g.unicode)
                         .collect();
                     self.ops.push(PageOp::ShowText { text });
@@ -889,6 +881,9 @@ impl<'x, 'p> OpListBuilder<'x, 'p> {
         let Some(ext) = ext.dict() else { return };
         let gs = xref.get(ext, name);
         let Some(gs) = gs.dict() else { return };
+        if !xref.spend(gs.entries.len() as u64 * 16) {
+            return;
+        }
         for (key, raw) in &gs.entries {
             let value = xref.resolve(raw);
             match &**key {
@@ -1061,7 +1056,11 @@ fn single_opaque_pixel(xref: &XRef<'_>, s: &Stream) -> bool {
         Some(a) => a.first().and_then(|o| xref.resolve(o).num()).unwrap_or(0.0) > 0.0,
         None => false,
     };
+    if xref.must_stop(0) {
+        return false;
+    }
     let data = crate::images::stream_data(xref, s).unwrap_or_default();
+    xref.spend(data.len() as u64);
     // imgArray[0] & 1 compared with inverseDecode: pdf.js tests the low bit
     // after reading one byte of the 1-bit row.
     let bit = data.first().map(|b| b & 128 != 0).unwrap_or(false);
@@ -1092,6 +1091,7 @@ fn merge_resources(xref: &XRef<'_>, pattern_dict: &Dict, resources: &Rc<Dict>) -
     let Some(own) = own.dict() else {
         return resources.clone();
     };
+    xref.spend((own.entries.len() + resources.entries.len()) as u64 * 64);
     let mut out = Dict::default();
     for d in [own.as_ref(), resources.as_ref()] {
         for (k, v) in &d.entries {

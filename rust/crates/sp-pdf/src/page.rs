@@ -205,9 +205,10 @@ pub fn merged_resources(
     let mut out = Dict::default();
     let dicts = [local.clone(), page_res.clone()];
     let mut keys: Vec<Rc<str>> = Vec::new();
+    let mut known: std::collections::HashSet<Rc<str>> = Default::default();
     for d in &dicts {
         for (k, _) in &d.entries {
-            if !keys.contains(k) {
+            if known.insert(k.clone()) {
                 keys.push(k.clone());
             }
         }

@@ -403,3 +403,83 @@ fn states_saved_and_never_restored_have_a_limit() {
     assert!(!page_hits_a_limit(&page(100)));
     assert!(page_hits_a_limit(&page(20_000)));
 }
+
+// ---- fonts --------------------------------------------------------------------------
+
+/// A page with one line in a composite font with these entries, in the
+/// encoding Identity-H or -V.
+fn composite(encoding: &str, outer: &str, inner: &str) -> Vec<String> {
+    let mut objects = one_page("/Contents 4 0 R /Resources << /Font << /F 5 0 R >> >>");
+    objects.push(stream("", "BT /F 12 Tf 72 700 Td <00410042> Tj ET"));
+    objects.push(format!(
+        "<< /Type /Font /Subtype /Type0 /BaseFont /Invented /Encoding /{encoding} {outer} \
+         /DescendantFonts [<< /Type /Font /Subtype /CIDFontType2 /BaseFont /Invented \
+         /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> \
+         /FontDescriptor << /Type /FontDescriptor /FontName /Invented /Flags 4 >> {inner} >>] >>"
+    ));
+    objects
+}
+
+#[test]
+fn a_font_s_code_ranges_end_where_codes_do() {
+    // Finishing is the test: two thousand million codes from each.
+    for (encoding, outer, inner) in [
+        ("Identity-H", "", "/W [0 2000000000 500]"),
+        ("Identity-H", "", "/W [-2000000000 5 500]"),
+        ("Identity-V", "", "/W2 [0 2000000000 -900 450 880]"),
+        ("Identity-H", "/LastChar 2000000000", ""),
+        ("Identity-H", "/FirstChar -2000000000", ""),
+    ] {
+        assert!(
+            !page_hits_a_limit(&composite(encoding, outer, inner)),
+            "{inner}{outer}"
+        );
+    }
+}
+
+#[test]
+fn a_font_s_code_ranges_given_over_and_over_have_a_limit() {
+    let wide = |times| format!("/W [{}]", "0 65535 500 ".repeat(times));
+    let tall = |times| format!("/W2 [{}]", "0 65535 -900 450 880 ".repeat(times));
+    assert!(!page_hits_a_limit(&composite("Identity-H", "", &wide(5))));
+    assert!(page_hits_a_limit(&composite(
+        "Identity-H",
+        "",
+        &wide(1_000)
+    )));
+    assert!(!page_hits_a_limit(&composite("Identity-V", "", &tall(5))));
+    assert!(page_hits_a_limit(&composite(
+        "Identity-V",
+        "",
+        &tall(1_000)
+    )));
+}
+
+#[test]
+fn one_operand_has_a_limit_on_the_objects_in_it() {
+    use sp_pdf::lexer::{PARSER_MAX_OBJECTS, Parser};
+    let reads = |body: String| Parser::new(body.as_bytes()).unwrap().get_obj().is_ok();
+    assert!(reads(format!("[{}] ", "0 ".repeat(PARSER_MAX_OBJECTS - 1))));
+    assert!(!reads(format!("[{}] ", "0 ".repeat(PARSER_MAX_OBJECTS))));
+    assert!(!reads(format!("[{}] ", "[]".repeat(PARSER_MAX_OBJECTS))));
+    // Each operand has its own.
+    let two = format!("[{0}] [{0}] ", "0 ".repeat(PARSER_MAX_OBJECTS - 1)).into_bytes();
+    let mut parser = Parser::new(&two).unwrap();
+    assert!(parser.get_obj().is_ok() && parser.get_obj().is_ok());
+}
+
+#[test]
+fn a_large_dictionary_keeps_its_order_and_its_values() {
+    use sp_pdf::obj::{Dict, Obj};
+    let mut dict = Dict::default();
+    let key = |i: usize| format!("K{i}");
+    for i in 0..200 {
+        dict.set(&key(i), Obj::Num(i as f64));
+        assert_eq!(dict.get_raw(&key(i)).and_then(Obj::num), Some(i as f64));
+        assert!(!dict.has(&key(i + 1)));
+    }
+    dict.set(&key(7), Obj::Num(-7.0));
+    assert_eq!(dict.get_raw(&key(7)).and_then(Obj::num), Some(-7.0));
+    let order: Vec<&str> = dict.entries.iter().map(|(k, _)| &**k).collect();
+    assert_eq!(order, (0..200).map(key).collect::<Vec<_>>());
+}

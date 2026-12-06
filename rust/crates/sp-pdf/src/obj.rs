@@ -8,7 +8,7 @@
 //! indirect reference stays a reference until something asks for it with
 //! `get`, exactly as pdf.js's `Dict.get` / `Dict.getRaw` split works.
 
-use std::cell::{Cell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -150,24 +150,45 @@ pub struct Dict {
     pub entries: Vec<(Rc<str>, Obj)>,
     /// The indirect object this dictionary is, when it is one.
     pub obj_id: Option<Ref>,
+    /// Where each key is in `entries`, made once there are enough to search.
+    index: OnceCell<HashMap<Rc<str>, usize>>,
 }
 
 impl Dict {
+    /// Few enough entries to look through one by one.
+    const FEW: usize = 32;
+
+    fn position(&self, key: &str) -> Option<usize> {
+        let one_by_one = || self.entries.iter().position(|(k, _)| &**k == key);
+        if self.entries.len() <= Self::FEW {
+            return one_by_one();
+        }
+        let index = self.index.get_or_init(|| {
+            let keys = self.entries.iter().enumerate().rev();
+            keys.map(|(i, (k, _))| (k.clone(), i)).collect()
+        });
+        // `entries` is open to all, so it may have changed since.
+        if index.len() != self.entries.len() {
+            return one_by_one();
+        }
+        index.get(key).copied()
+    }
     pub fn get_raw(&self, key: &str) -> Option<&Obj> {
-        self.entries
-            .iter()
-            .find(|(k, _)| &**k == key)
-            .map(|(_, v)| v)
+        self.position(key).map(|i| &self.entries[i].1)
     }
     pub fn has(&self, key: &str) -> bool {
-        self.get_raw(key).is_some()
+        self.position(key).is_some()
     }
     pub fn set(&mut self, key: &str, value: Obj) {
-        if let Some(e) = self.entries.iter_mut().find(|(k, _)| &**k == key) {
-            e.1 = value;
-        } else {
-            self.entries.push((Rc::from(key), value));
+        if let Some(i) = self.position(key) {
+            self.entries[i].1 = value;
+            return;
         }
+        let key: Rc<str> = Rc::from(key);
+        if let Some(index) = self.index.get_mut() {
+            index.insert(key.clone(), self.entries.len());
+        }
+        self.entries.push((key, value));
     }
 }
 
@@ -389,6 +410,7 @@ fn convert_dict(d: &hayro_syntax::object::Dict<'_>, depth: usize, id: Option<Ref
         // Only the indirect object itself carries an id. hayro's own
         // `obj_id` on a nested dictionary names the object it sits in.
         obj_id: id,
+        ..Default::default()
     };
     if depth >= MAX_DEPTH {
         return out;
