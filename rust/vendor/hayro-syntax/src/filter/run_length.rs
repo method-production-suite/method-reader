@@ -3,13 +3,18 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 pub(crate) fn decode(data: &[u8]) -> Option<Vec<u8>> {
-    let mut reader = Reader::new(data);
     let mut decoded = vec![];
+    let done = decode_into(data, &mut decoded);
+    crate::limits::add_produced(decoded.len());
+    done.map(|()| decoded)
+}
+
+fn decode_into(data: &[u8], decoded: &mut Vec<u8>) -> Option<()> {
+    let mut reader = Reader::new(data);
     let max = crate::limits::max();
 
     loop {
         if crate::limits::over(decoded.len(), max) {
-            crate::limits::add_produced(decoded.len());
             return None;
         }
 
@@ -32,8 +37,7 @@ pub(crate) fn decode(data: &[u8]) -> Option<Vec<u8>> {
         }
     }
 
-    crate::limits::add_produced(decoded.len());
-    Some(decoded)
+    Some(())
 }
 
 #[cfg(test)]
