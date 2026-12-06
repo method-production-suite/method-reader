@@ -483,3 +483,141 @@ fn a_large_dictionary_keeps_its_order_and_its_values() {
     let order: Vec<&str> = dict.entries.iter().map(|(k, _)| &**k).collect();
     assert_eq!(order, (0..200).map(key).collect::<Vec<_>>());
 }
+
+struct NoState;
+
+impl sp_pdf::ops::StateHooks for NoState {
+    fn save(&mut self) {}
+    fn restore(&mut self) {}
+    fn transform(&mut self, _: &[sp_pdf::obj::Obj]) {}
+}
+
+#[test]
+fn one_operator_s_operands_together_have_a_limit() {
+    use sp_pdf::lexer::PARSER_MAX_OBJECTS;
+    use sp_pdf::ops::Preprocessor;
+    let reads = |arrays: usize| {
+        let content = format!("[{}] ", "0 ".repeat(PARSER_MAX_OBJECTS / 4)).repeat(arrays) + "TJ";
+        Preprocessor::new(content.as_bytes())
+            .unwrap()
+            .read(&mut NoState)
+            .is_ok()
+    };
+    assert!(reads(1));
+    assert!(reads(3));
+    assert!(!reads(5));
+}
+
+#[test]
+fn operands_no_operator_took_are_not_kept_without_end() {
+    use sp_pdf::lexer::PARSER_MAX_OBJECTS;
+    use sp_pdf::ops::Preprocessor;
+    // `n` takes none, so each array is left over.
+    let left = |n: usize| {
+        let content = format!("[{}] n ", "0 ".repeat(PARSER_MAX_OBJECTS / 8)).repeat(n);
+        let mut p = Preprocessor::new(content.as_bytes()).unwrap();
+        while p.read(&mut NoState).unwrap().is_some() {}
+        p.left_over()
+    };
+    assert_eq!(left(5), 5);
+    assert!(left(100) < 8);
+}
+
+/// A document of `pages` pages with the entries `page`, at the end of
+/// `levels` page-tree nodes with the entries `node`; `more` start at object 5.
+fn deep(pages: usize, levels: usize, node: &str, page: &str, more: &[String]) -> Vec<u8> {
+    let first = 5 + more.len();
+    let kids: String = (0..pages)
+        .map(|i| format!("{} 0 R ", first + levels + i))
+        .collect();
+    let mut objects = vec![
+        "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
+        format!("<< /Type /Pages /Kids [{kids}] /Count {pages} >>"),
+        "null".into(),
+        "null".into(),
+    ];
+    objects.extend_from_slice(more);
+    for i in 1..=levels {
+        let up = if i == levels {
+            String::new()
+        } else {
+            format!("/Parent {} 0 R", first + i)
+        };
+        objects.push(format!("<< /Type /Pages {up} {node} >>"));
+    }
+    for _ in 0..pages {
+        objects.push(format!("<< /Type /Page /Parent {first} 0 R {page} >>"));
+    }
+    pdf(&objects)
+}
+
+fn read_all(file: Vec<u8>) -> (Vec<sp_pdf::PageData>, bool) {
+    let doc = sp_pdf::Document::load(file).expect("loads");
+    let mut reader = doc.reader();
+    let pages = (0..doc.num_pages()).map(|i| reader.page(i)).collect();
+    (pages, reader.limit_hit())
+}
+
+#[test]
+fn a_page_takes_its_box_from_the_nearest_node_that_has_one() {
+    let view = |page, node| read_all(deep(1, 3, node, page, &[])).0[0].view;
+    let outer = "/MediaBox [0 0 300 400]";
+    assert_eq!(view("", outer), [0.0, 0.0, 300.0, 400.0]);
+    assert_eq!(
+        view("/MediaBox [0 0 100 200]", outer),
+        [0.0, 0.0, 100.0, 200.0]
+    );
+    // One that is no box is still the nearest: the page is Letter.
+    assert_eq!(view("/MediaBox [1 2]", outer), [0.0, 0.0, 612.0, 792.0]);
+}
+
+#[test]
+fn a_box_at_every_level_of_a_long_tree_is_read_once() {
+    // Finishing is the test: a 50,000-entry "box" at each of 998 levels.
+    let long = format!("[{}]", "0 ".repeat(50_000));
+    let file = deep(100, 998, "/MediaBox 5 0 R /CropBox 5 0 R", "", &[long]);
+    let (pages, hit) = read_all(file);
+    assert_eq!(pages.len(), 100);
+    assert!(!hit);
+}
+
+#[test]
+fn resources_merged_down_a_long_tree_have_a_limit() {
+    let keys: String = (0..1_000).map(|i| format!("/K{i} 0 ")).collect();
+    let file = |pages| {
+        deep(
+            pages,
+            900,
+            "/Resources 5 0 R",
+            "",
+            &[format!("<< {keys} >>")],
+        )
+    };
+    assert!(!read_all(file(1)).1);
+    assert!(read_all(file(100)).1);
+}
+
+#[test]
+fn annotations_shared_by_many_pages_have_a_limit() {
+    let file = |pages, n| {
+        let notes = format!("[{}]", "6 0 R ".repeat(n));
+        let note = "<< /Type /Annot /Subtype /Text >>".to_string();
+        deep(pages, 1, "", "/Annots 5 0 R", &[notes, note])
+    };
+    assert!(!read_all(file(10, 100)).1);
+    assert!(read_all(file(300, 20_000)).1);
+}
+
+#[test]
+fn inline_images_have_a_limit() {
+    let page = |n: usize| {
+        let mut objects = one_page("/Contents 4 0 R");
+        let images: String = (0..n)
+            .map(|i| format!("BI /W 2 /H 2 /BPC 8 /CS /G ID {i:08} EI\n"))
+            .collect();
+        objects.push(stream("", &images));
+        objects
+    };
+    assert!(!page_hits_a_limit(&page(1_000)));
+    assert!(page_hits_a_limit(&page(400_000)));
+}

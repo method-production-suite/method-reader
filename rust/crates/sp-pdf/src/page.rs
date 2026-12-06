@@ -18,16 +18,16 @@ pub struct PageInfo {
     pub resources: Rc<Dict>,
 }
 
-/// `getInheritableProperty` with `stopWhenFound: false`: every value up
-/// the Parent chain, nearest first.
-fn inheritable(xref: &XRef<'_>, page: &Rc<Dict>, key: &str, get_array: bool) -> Vec<Obj> {
+/// `getInheritableProperty`: the values up the Parent chain, nearest first;
+/// with `stop_when_found`, the nearest only.
+fn inheritable(xref: &XRef<'_>, page: &Rc<Dict>, key: &str, stop_when_found: bool) -> Vec<Obj> {
     let mut values = Vec::new();
     let mut visited: HashSet<Ref> = HashSet::new();
     let mut dict = Some(page.clone());
     let mut guard = 0;
     while let Some(d) = dict {
         guard += 1;
-        if guard > 1000 {
+        if guard > 1000 || !xref.spend(16) {
             break;
         }
         if let Some(id) = d.obj_id {
@@ -36,28 +36,26 @@ fn inheritable(xref: &XRef<'_>, page: &Rc<Dict>, key: &str, get_array: bool) -> 
             }
             visited.insert(id);
         }
-        let v = if get_array {
-            match xref.get(&d, key) {
-                Obj::Array(a) => Obj::Array(Rc::new(a.iter().map(|o| xref.resolve(o)).collect())),
-                o => o,
-            }
-        } else {
-            xref.get(&d, key)
-        };
         if d.has(key) {
-            values.push(v);
+            values.push(xref.get(&d, key));
+            if stop_when_found {
+                break;
+            }
         }
         dict = xref.get(&d, "Parent").dict().cloned();
     }
     values
 }
 
-fn lookup_normal_rect(o: &Obj) -> Option<[f64; 4]> {
+fn lookup_normal_rect(xref: &XRef<'_>, o: &Obj) -> Option<[f64; 4]> {
     let a = o.array()?;
     if a.len() != 4 {
         return None;
     }
-    let v: Vec<f64> = a.iter().map(|x| x.num()).collect::<Option<Vec<f64>>>()?;
+    let v: Vec<f64> = a
+        .iter()
+        .map(|x| xref.resolve(x).num())
+        .collect::<Option<Vec<f64>>>()?;
     let mut r = [v[0], v[1], v[2], v[3]];
     if v[0] > v[2] {
         r[0] = v[2];
@@ -73,7 +71,7 @@ fn lookup_normal_rect(o: &Obj) -> Option<[f64; 4]> {
 fn bounding_box(xref: &XRef<'_>, page: &Rc<Dict>, name: &str) -> Option<[f64; 4]> {
     let vals = inheritable(xref, page, name, true);
     let first = vals.first()?;
-    let b = lookup_normal_rect(first)?;
+    let b = lookup_normal_rect(xref, first)?;
     if b[2] - b[0] > 0.0 && b[3] - b[1] > 0.0 {
         Some(b)
     } else {
@@ -82,9 +80,12 @@ fn bounding_box(xref: &XRef<'_>, page: &Rc<Dict>, name: &str) -> Option<[f64; 4]
 }
 
 /// `Dict.merge` without sub-dict merging: the first value per key wins.
-fn merge(dicts: &[Rc<Dict>]) -> Rc<Dict> {
+fn merge(xref: &XRef<'_>, dicts: &[Rc<Dict>]) -> Rc<Dict> {
     let mut out = Dict::default();
     for d in dicts {
+        if !xref.spend(d.entries.len() as u64 * 16) {
+            break;
+        }
         for (k, v) in &d.entries {
             if !out.has(k) {
                 out.set(k, v.clone());
@@ -110,7 +111,7 @@ pub fn page_info(xref: &XRef<'_>, page: Rc<Dict>) -> PageInfo {
             view = [x_low, y_low, x_high, y_high];
         }
     }
-    let rot_vals = inheritable(xref, &page, "Rotate", false);
+    let rot_vals = inheritable(xref, &page, "Rotate", true);
     let mut rotate = match rot_vals.first() {
         Some(Obj::Num(n)) if *n != 0.0 => *n,
         _ => 0.0,
@@ -131,7 +132,7 @@ pub fn page_info(xref: &XRef<'_>, page: Rc<Dict>) -> PageInfo {
         },
         _ => {
             let ds: Vec<Rc<Dict>> = res_vals.iter().filter_map(|o| o.dict().cloned()).collect();
-            merge(&ds)
+            merge(xref, &ds)
         }
     };
     PageInfo {

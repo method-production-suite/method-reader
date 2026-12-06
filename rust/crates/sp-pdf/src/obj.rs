@@ -241,6 +241,9 @@ pub const WORK_BUDGET: u64 = 512 << 20;
 /// What running a content stream spends, besides its length.
 pub const RUN_COST: u64 = 4096;
 
+/// What keeping one inline image spends.
+pub const INLINE_IMAGE_COST: u64 = 1024;
+
 /// How many saved states (`q`) a content stream may leave unrestored at
 /// once. A real one saves a few deep.
 pub const MAX_SAVES: usize = 10_000;

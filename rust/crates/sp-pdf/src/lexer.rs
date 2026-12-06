@@ -464,9 +464,9 @@ fn cmd(s: &str) -> Tok {
 /// which ends the process. Past it the content is malformed (`FormatError`).
 pub const PARSER_MAX_DEPTH: usize = 256;
 
-/// How many objects one operand may hold, at any depth. A line of text set
-/// letter by letter has some hundreds.
-pub const PARSER_MAX_OBJECTS: usize = 1 << 18;
+/// How many objects one operator's operands may hold between them, at any
+/// depth. A line of text set letter by letter has some hundreds.
+pub const PARSER_MAX_OBJECTS: usize = 1 << 16;
 
 /// How many keys a dictionary in a content stream may have. Each is looked
 /// for among the rest as it is set; a real one has a few.
@@ -483,6 +483,10 @@ pub struct Parser<'a> {
     depth: usize,
     /// Objects read so far for the operand being read.
     objects: usize,
+    /// Objects read so far in all.
+    pub made: usize,
+    /// Inline images read so far, each counted once however often it is drawn.
+    pub inline_images: usize,
     /// Per inline image stream (by pointer): its pdf.js cacheKey.
     pub inline_keys: HashMap<*const Stream, String>,
 }
@@ -500,6 +504,8 @@ impl<'a> Parser<'a> {
             image_id: 0,
             depth: 0,
             objects: 0,
+            made: 0,
+            inline_images: 0,
             inline_keys: HashMap::new(),
         })
     }
@@ -521,6 +527,7 @@ impl<'a> Parser<'a> {
             self.objects = 0;
         }
         self.objects += 1;
+        self.made += 1;
         if self.objects > PARSER_MAX_OBJECTS {
             return Err(FormatError);
         }
@@ -898,6 +905,7 @@ impl<'a> Parser<'a> {
             }
             cache_key = Some(key);
         }
+        self.inline_images += 1;
         let stream = Rc::new(Stream {
             dict: Rc::new(dict),
             source: StreamSource::Inline(bytes),

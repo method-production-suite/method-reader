@@ -232,12 +232,19 @@ impl<'x, 'p> TextExtractor<'x, 'p> {
         seen: &HashSet<Ref>,
     ) -> Result<(), Stop> {
         let mut pre = Preprocessor::new(content).map_err(|_| Stop)?;
+        let mut images_paid = 0;
         let mut show_spaced_text_buffer: Vec<u16> = Vec::new();
         loop {
             let new = self.items.len().saturating_sub(self.paid);
             self.paid = self.items.len();
             if new > 0 {
                 self.xref.spend((new * size_of::<TextItem>()) as u64);
+            }
+            let images = pre.parser.inline_images;
+            if images > images_paid {
+                self.xref
+                    .spend((images - images_paid) as u64 * crate::obj::INLINE_IMAGE_COST);
+                images_paid = images;
             }
             if self.xref.must_stop(sm.stack.len()) {
                 return Err(Stop);

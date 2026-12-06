@@ -160,6 +160,19 @@ impl Reader<'_> {
 }
 
 fn read_page(xref: &XRef<'_>, state: &mut DocState, dict: Rc<obj::Dict>, index: usize) -> PageData {
+    if xref.must_stop(0) {
+        let view = page::LETTER_SIZE_MEDIABOX;
+        return PageData {
+            page_num: index + 1,
+            width: view[2],
+            height: view[3],
+            view,
+            rotate: 0,
+            items: Vec::new(),
+            fonts: BTreeMap::new(),
+            ops: Some(Vec::new()),
+        };
+    }
     let info = page::page_info(xref, dict);
     let (content, content_dict) = page::content_bytes(xref, &info.dict);
     let resources = page::merged_resources(xref, content_dict.as_ref(), &info.resources);
@@ -173,7 +186,7 @@ fn read_page(xref: &XRef<'_>, state: &mut DocState, dict: Rc<obj::Dict>, index: 
     ex.run(&content, &resources, None, &HashSet::new());
     let items = ex.items;
     let annots: Vec<Rc<obj::Dict>> = match xref.get(&info.dict, "Annots") {
-        Obj::Array(a) => a
+        Obj::Array(a) if xref.spend(a.len() as u64 * 16) => a
             .iter()
             .filter_map(|o| xref.resolve(o).dict().cloned())
             .collect(),

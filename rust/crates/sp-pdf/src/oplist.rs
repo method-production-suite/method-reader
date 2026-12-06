@@ -340,6 +340,9 @@ impl<'x, 'p> OpListBuilder<'x, 'p> {
 
     fn annotation(&mut self, dict: &Rc<Dict>) {
         let xref = self.xref;
+        if !xref.spend(256) {
+            return;
+        }
         let subtype = xref.get(dict, "Subtype").name().map(str::to_string);
         if subtype.as_deref() == Some("Widget") {
             // Under ENABLE_FORMS every widget but a signature is drawn by
@@ -475,12 +478,18 @@ impl<'x, 'p> OpListBuilder<'x, 'p> {
     ) -> Result<(), Stop> {
         let xref = self.xref;
         let mut pre = Preprocessor::new(content).map_err(|_| Stop)?;
+        let mut images_paid = 0;
         loop {
             // A pattern's operators are dropped, so there may be fewer now.
             let new = self.ops.len().saturating_sub(self.paid);
             self.paid = self.ops.len();
             if new > 0 {
                 xref.spend((new * size_of::<PageOp>()) as u64);
+            }
+            let images = pre.parser.inline_images;
+            if images > images_paid {
+                xref.spend((images - images_paid) as u64 * crate::obj::INLINE_IMAGE_COST);
+                images_paid = images;
             }
             if xref.must_stop(frame.stack.len()) {
                 return Err(Stop);
