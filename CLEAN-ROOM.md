@@ -33,6 +33,9 @@ is not.
   `path` module (MIT) and calibre's KF8 writer (GPL-3.0). Each is credited
   in THIRD-PARTY-NOTICES.md, and each ported file says at its head what it
   ports.
+- An open-source crate under MIT or Apache-2.0, kept in the repository with
+  our changes: `rust/vendor/hayro-syntax`, its licences beside it, credited
+  in THIRD-PARTY-NOTICES.md.
 - Other programs the person has installed themselves, run as programs:
   calibre, its KFX Output plugin and Kindle Previewer make a KFX through
   their own command line, inside tests that work on a scratch copy.
