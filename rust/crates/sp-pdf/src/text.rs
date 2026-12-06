@@ -177,6 +177,8 @@ pub struct TextExtractor<'x, 'p> {
     pub fonts: &'x mut FontLoader,
     pub view_box: [f64; 4],
     pub items: Vec<TextItem>,
+    /// How many of `items` have been paid for.
+    pub paid: usize,
 }
 
 /// JavaScript's `Math.sign`.
@@ -199,6 +201,9 @@ impl<'x, 'p> TextExtractor<'x, 'p> {
         initial: Option<TextStateInit>,
         seen: &HashSet<Ref>,
     ) {
+        if !self.xref.spend(crate::obj::RUN_COST + content.len() as u64) {
+            return;
+        }
         let state = match initial {
             Some(i) => i.0,
             None => TextState::new(),
@@ -229,6 +234,14 @@ impl<'x, 'p> TextExtractor<'x, 'p> {
         let mut pre = Preprocessor::new(content).map_err(|_| Stop)?;
         let mut show_spaced_text_buffer: Vec<u16> = Vec::new();
         loop {
+            let new = self.items.len().saturating_sub(self.paid);
+            self.paid = self.items.len();
+            if new > 0 {
+                self.xref.spend((new * size_of::<TextItem>()) as u64);
+            }
+            if self.xref.must_stop(sm.stack.len()) {
+                return Err(Stop);
+            }
             let operation = match pre.read(sm) {
                 Ok(Some(op)) => op,
                 Ok(None) => break,
@@ -862,7 +875,7 @@ impl<'x, 'p> TextExtractor<'x, 'p> {
             }
             return Ok(());
         }
-        let glyphs = font.chars_to_glyphs(chars);
+        let glyphs = font.chars_to_glyphs(self.xref, chars);
         let scale = sm.state.font_matrix.first().copied().unwrap_or(f64::NAN) * sm.state.font_size;
         let ii = glyphs.len();
         for (i, glyph) in glyphs.iter().enumerate() {

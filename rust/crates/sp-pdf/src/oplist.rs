@@ -128,6 +128,8 @@ pub struct OpListBuilder<'x, 'p> {
     obj_counter: u32,
     regional: HashMap<Ref, CachedImage>,
     pub ops: Vec<PageOp>,
+    /// How many of `ops` have been paid for.
+    paid: usize,
     pub failed: bool,
 }
 
@@ -312,6 +314,7 @@ impl<'x, 'p> OpListBuilder<'x, 'p> {
             obj_counter: 0,
             regional: HashMap::new(),
             ops: Vec::new(),
+            paid: 0,
             failed: false,
         }
     }
@@ -425,6 +428,9 @@ impl<'x, 'p> OpListBuilder<'x, 'p> {
         initial: EvalState,
         seen: &HashSet<Ref>,
     ) {
+        if !self.xref.spend(crate::obj::RUN_COST + content.len() as u64) {
+            return;
+        }
         let mut frame = Frame {
             state: initial,
             stack: Vec::new(),
@@ -470,6 +476,15 @@ impl<'x, 'p> OpListBuilder<'x, 'p> {
         let xref = self.xref;
         let mut pre = Preprocessor::new(content).map_err(|_| Stop)?;
         loop {
+            // A pattern's operators are dropped, so there may be fewer now.
+            let new = self.ops.len().saturating_sub(self.paid);
+            self.paid = self.ops.len();
+            if new > 0 {
+                xref.spend((new * size_of::<PageOp>()) as u64);
+            }
+            if xref.must_stop(frame.stack.len()) {
+                return Err(Stop);
+            }
             let operation = match pre.read(frame) {
                 Ok(Some(o)) => o,
                 Ok(None) => break,
@@ -582,7 +597,7 @@ impl<'x, 'p> OpListBuilder<'x, 'p> {
                     };
                     let chars = str_chars(args.first());
                     let text: String = font
-                        .chars_to_glyphs(&chars)
+                        .chars_to_glyphs(xref, &chars)
                         .into_iter()
                         .map(|g| g.unicode)
                         .collect();
@@ -598,7 +613,7 @@ impl<'x, 'p> OpListBuilder<'x, 'p> {
                             for item in a.iter() {
                                 if let Obj::Str(s) = item {
                                     let chars: Vec<u16> = s.iter().map(|&b| b as u16).collect();
-                                    for g in font.chars_to_glyphs(&chars) {
+                                    for g in font.chars_to_glyphs(xref, &chars) {
                                         text.push_str(&g.unicode);
                                     }
                                 }
@@ -607,7 +622,7 @@ impl<'x, 'p> OpListBuilder<'x, 'p> {
                         Some(Obj::Str(s)) => {
                             // Iterating a string yields one-char strings.
                             for &b in s.iter() {
-                                for g in font.chars_to_glyphs(&[b as u16]) {
+                                for g in font.chars_to_glyphs(xref, &[b as u16]) {
                                     text.push_str(&g.unicode);
                                 }
                             }
@@ -622,7 +637,7 @@ impl<'x, 'p> OpListBuilder<'x, 'p> {
                     };
                     let chars = str_chars(args.first());
                     let text: String = font
-                        .chars_to_glyphs(&chars)
+                        .chars_to_glyphs(xref, &chars)
                         .into_iter()
                         .map(|g| g.unicode)
                         .collect();
@@ -635,7 +650,7 @@ impl<'x, 'p> OpListBuilder<'x, 'p> {
                     // args.shift() twice, then args[0]: the third operand.
                     let chars = str_chars(args.get(2));
                     let text: String = font
-                        .chars_to_glyphs(&chars)
+                        .chars_to_glyphs(xref, &chars)
                         .into_iter()
                         .map(|g| g.unicode)
                         .collect();

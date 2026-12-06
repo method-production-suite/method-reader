@@ -461,3 +461,90 @@ fn only_a_picture_is_read_through_a_picture_filter() {
     assert_eq!(bytes(4).as_deref(), Some(&b"A"[..]));
     assert_eq!(bytes(5), None);
 }
+
+// ---- the work a document's pages ask for --------------------------------------------
+
+/// Whether reading one page of these objects (the page is 3) hits a limit.
+fn page_hits_a_limit(objects: &[String]) -> bool {
+    let doc = sp_pdf::Document::load(pdf(objects)).expect("loads");
+    let mut reader = doc.reader();
+    reader.page(0);
+    reader.limit_hit()
+}
+
+/// A catalog, a page tree and a page with these entries.
+fn one_page(entries: &str) -> Vec<String> {
+    vec![
+        "<< /Type /Catalog /Pages 2 0 R >>".into(),
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".into(),
+        format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] {entries} >>"),
+    ]
+}
+
+/// A page, then `levels` streams, each running the next one twice.
+fn fan_out(levels: usize, kind: &str, dict: &str, body: &str) -> Vec<String> {
+    let next = |i: usize| format!("/Resources << /{kind} << /X {} 0 R >> >>", i + 5);
+    let mut objects = one_page(&format!("/Contents 4 0 R {}", next(0)));
+    objects.push(stream("", body));
+    for i in 1..levels {
+        objects.push(stream(&format!("{dict} {}", next(i)), body));
+    }
+    objects.push(stream(dict, "0 0 5 5 re f"));
+    objects
+}
+
+#[test]
+fn forms_that_run_forms_have_a_limit() {
+    let form = "/Type /XObject /Subtype /Form /BBox [0 0 9 9]";
+    let forms = |levels| fan_out(levels, "XObject", form, "/X Do /X Do");
+    assert!(!page_hits_a_limit(&forms(8)));
+    assert!(page_hits_a_limit(&forms(18)));
+}
+
+#[test]
+fn patterns_that_run_patterns_have_a_limit() {
+    let tile = "/Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 9 9] \
+                /XStep 9 /YStep 9";
+    let tiles = |levels| fan_out(levels, "Pattern", tile, "/Pattern cs /X scn /X scn");
+    assert!(!page_hits_a_limit(&tiles(8)));
+    assert!(page_hits_a_limit(&tiles(18)));
+}
+
+#[test]
+fn a_page_s_content_listed_over_and_over_has_a_limit() {
+    let page = |times: usize| {
+        let mut objects = one_page(&format!("/Contents [{}]", "4 0 R ".repeat(times)));
+        objects.push(stream("", &"0 0 5 5 re f\n".repeat(8_000)));
+        objects
+    };
+    assert!(!page_hits_a_limit(&page(2)));
+    assert!(page_hits_a_limit(&page(6_000)));
+}
+
+#[test]
+fn text_whose_every_letter_is_long_has_a_limit() {
+    let page = |letters: usize| {
+        let long = "0041".repeat(CMAP_MAX_DESTINATION_BYTES / 2);
+        let map = cmap(&format!("1 beginbfchar <41> <{long}> endbfchar"));
+        let mut objects = one_page("/Contents 4 0 R /Resources << /Font << /F 5 0 R >> >>");
+        let text = format!("BT /F 12 Tf 72 700 Td ({}) Tj ET", "A".repeat(letters));
+        objects.push(stream("", &text));
+        objects
+            .push("<< /Type /Font /Subtype /Type1 /BaseFont /Courier /ToUnicode 6 0 R >>".into());
+        objects.push(stream("", std::str::from_utf8(&map).unwrap()));
+        objects
+    };
+    assert!(!page_hits_a_limit(&page(100)));
+    assert!(page_hits_a_limit(&page(2_500_000)));
+}
+
+#[test]
+fn states_saved_and_never_restored_have_a_limit() {
+    let page = |saves: usize| {
+        let mut objects = one_page("/Contents 4 0 R");
+        objects.push(stream("", &"q ".repeat(saves)));
+        objects
+    };
+    assert!(!page_hits_a_limit(&page(100)));
+    assert!(page_hits_a_limit(&page(20_000)));
+}

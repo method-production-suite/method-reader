@@ -189,8 +189,9 @@ impl Font {
         }
     }
 
-    /// `charsToGlyphs`. `chars` holds the string's char codes.
-    pub fn chars_to_glyphs(&self, chars: &[u16]) -> Vec<Glyph> {
+    /// `charsToGlyphs`. `chars` holds the string's char codes. Each glyph is
+    /// paid for out of the document's work, and they stop when it is spent.
+    pub fn chars_to_glyphs(&self, xref: &XRef<'_>, chars: &[u16]) -> Vec<Glyph> {
         if self.error {
             return Vec::new();
         }
@@ -200,11 +201,19 @@ impl Font {
             while i < chars.len() {
                 let (charcode, length) = cmap.read_char_code(chars, i);
                 i += length;
-                glyphs.push(self.char_to_glyph(charcode));
+                let glyph = self.char_to_glyph(charcode);
+                if !xref.spend(16 + glyph.unicode.len() as u64) {
+                    break;
+                }
+                glyphs.push(glyph);
             }
         } else {
             for &c in chars {
-                glyphs.push(self.char_to_glyph(c as u32));
+                let glyph = self.char_to_glyph(c as u32);
+                if !xref.spend(16 + glyph.unicode.len() as u64) {
+                    break;
+                }
+                glyphs.push(glyph);
             }
         }
         glyphs

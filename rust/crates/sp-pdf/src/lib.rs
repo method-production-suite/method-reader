@@ -141,6 +141,11 @@ impl Reader<'_> {
         self.xref.limit_hit()
     }
 
+    /// What the document's pages have spent of [`obj::WORK_BUDGET`].
+    pub fn work_spent(&self) -> u64 {
+        self.xref.work_spent()
+    }
+
     /// What the document's CMaps have spent of [`cmap::CMAP_BUDGET`].
     pub fn cmap_spent(&self) -> u64 {
         self.xref.cmap_spent()
@@ -163,6 +168,7 @@ fn read_page(xref: &XRef<'_>, state: &mut DocState, dict: Rc<obj::Dict>, index: 
         fonts: &mut state.fonts,
         view_box: info.view,
         items: Vec::new(),
+        paid: 0,
     };
     ex.run(&content, &resources, None, &HashSet::new());
     let items = ex.items;

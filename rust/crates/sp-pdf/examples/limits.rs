@@ -3,10 +3,11 @@
 //! never names. `cargo run --release -p sp-pdf --example limits -- <folder>`
 
 use sp_pdf::cmap::CMAP_BUDGET;
+use sp_pdf::obj::WORK_BUDGET;
 
 fn main() {
     let folder = std::env::args().nth(1).expect("a folder of PDFs");
-    let (mut read, mut unread, mut most, mut past) = (0, 0, 0, 0);
+    let (mut read, mut unread, mut most, mut past, mut work) = (0, 0, 0, 0, 0);
     for entry in std::fs::read_dir(folder).expect("the folder").flatten() {
         let path = entry.path();
         if !path
@@ -26,8 +27,10 @@ fn main() {
         sp_pdf::read_pages(&doc, &mut reader);
         read += 1;
         most = most.max(reader.cmap_spent());
+        work = work.max(reader.work_spent());
         past += usize::from(reader.limit_hit());
     }
     println!("{read} read, {unread} not; {past} past a limit");
     println!("CMaps: the most any spent is {most} of {CMAP_BUDGET} bytes");
+    println!("Pages: the most any spent is {work} of {WORK_BUDGET} bytes");
 }

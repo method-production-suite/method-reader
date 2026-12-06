@@ -485,7 +485,7 @@ fn parse_cs(
             let mut palette = vec![0u8; length];
             match arg(3) {
                 Obj::Stream(st) => {
-                    let b = xref.stream_bytes(&st).unwrap_or_default();
+                    let b = xref.picture_bytes(&st).unwrap_or_default();
                     for (i, v) in b.iter().take(length).enumerate() {
                         palette[i] = *v;
                     }
@@ -633,7 +633,7 @@ fn raw(xref: &XRef<'_>, s: &Stream) -> Result<Raw, ImageError> {
             Ok(Raw::Bytes(r.data.into_owned()))
         }
         _ => match &s.source {
-            StreamSource::Indirect(_) => Ok(Raw::Bytes(xref.stream_bytes(s).ok_or(ImageError)?)),
+            StreamSource::Indirect(_) => Ok(Raw::Bytes(xref.picture_bytes(s).ok_or(ImageError)?)),
             StreamSource::Inline(_) => Ok(Raw::Bytes(pre(n)?)),
         },
     }

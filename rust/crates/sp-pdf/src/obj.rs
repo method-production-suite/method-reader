@@ -204,9 +204,25 @@ pub struct XRef<'p> {
     cache: RefCell<HashMap<Ref, Obj>>,
     /// What the document's CMaps have left to spend.
     cmap_budget: Cell<u64>,
+    /// What is left of [`WORK_BUDGET`].
+    work: Cell<u64>,
     /// Whether a limit has left part of the document unread.
     limit_hit: Cell<bool>,
 }
+
+/// What reading one document's pages may spend, in bytes: what its streams
+/// unpack to, its content streams each time one is run ([`RUN_COST`] a run),
+/// and roughly what is kept of them. A form or pattern may run others, and
+/// those others again, so the file's own size is no limit. Pictures are not
+/// in it: they have limits of their own.
+pub const WORK_BUDGET: u64 = 512 << 20;
+
+/// What running a content stream spends, besides its length.
+pub const RUN_COST: u64 = 4096;
+
+/// How many saved states (`q`) a content stream may leave unrestored at
+/// once. A real one saves a few deep.
+pub const MAX_SAVES: usize = 10_000;
 
 impl<'p> XRef<'p> {
     pub fn new(pdf: &'p hayro_syntax::Pdf) -> Self {
@@ -214,6 +230,7 @@ impl<'p> XRef<'p> {
             pdf,
             cache: RefCell::new(HashMap::new()),
             cmap_budget: Cell::new(crate::cmap::CMAP_BUDGET),
+            work: Cell::new(WORK_BUDGET),
             limit_hit: Cell::new(false),
         }
     }
@@ -227,6 +244,31 @@ impl<'p> XRef<'p> {
             self.limit_hit.set(true);
         }
         read
+    }
+
+    /// Spend `n` of the document's [`WORK_BUDGET`]. False when that was the
+    /// end of it: nothing more is read.
+    pub fn spend(&self, n: u64) -> bool {
+        let left = self.work.get().saturating_sub(n);
+        self.work.set(left);
+        if left == 0 {
+            self.limit_hit.set(true);
+        }
+        left > 0
+    }
+
+    /// Whether a page's content has to stop here: the work is spent, or it
+    /// has `saves` states saved.
+    pub fn must_stop(&self, saves: usize) -> bool {
+        if saves > MAX_SAVES {
+            self.limit_hit.set(true);
+        }
+        saves > MAX_SAVES || self.work.get() == 0
+    }
+
+    /// What the document's pages have spent of [`WORK_BUDGET`].
+    pub fn work_spent(&self) -> u64 {
+        WORK_BUDGET - self.work.get()
     }
 
     /// What the document's CMaps have spent of their budget.
@@ -291,7 +333,17 @@ impl<'p> XRef<'p> {
 
     /// A stream's decoded bytes. `None` when hayro could not decode it,
     /// which is what pdf.js's best-effort streams also arrive at as empty.
+    /// `None` too once the document's work is spent; see [`WORK_BUDGET`].
     pub fn stream_bytes(&self, s: &Stream) -> Option<Vec<u8>> {
+        if self.must_stop(0) {
+            return None;
+        }
+        let bytes = self.picture_bytes(s)?;
+        self.spend(bytes.len() as u64).then_some(bytes)
+    }
+
+    /// [`Self::stream_bytes`] for a picture, which spends none of the work.
+    pub fn picture_bytes(&self, s: &Stream) -> Option<Vec<u8>> {
         match &s.source {
             StreamSource::Indirect(r) => {
                 let st = self
