@@ -1,7 +1,8 @@
-# Git repositories whose packages may come from git rather than crates.io, read by
-# scripts/check-crate-ages.py. A package passes only when Cargo.lock pins it to a full
-# commit. Add a repository here only after reviewing it, with the reason beside it.
-https://github.com/DioxusLabs/blitz   # the book preview's HTML/CSS renderer (sp-app), unreleased fixes
-https://github.com/DioxusLabs/taffy   # the layout engine that blitz revision needs
-https://github.com/method-production-suite/method-libs   # the suite's shared crates (method-update, the updater); pinned by full commit in rust/Cargo.toml
-https://github.com/method-production-suite/method-reader   # this repository: rust/update-proof-0.13 builds the v0.13.0 tag's own updater (sp-update) to prove every release installs from 0.13.0; pinned by full commit
+# Git commits whose packages may come from git rather than crates.io, read by
+# scripts/check-crate-ages.py: "URL COMMIT  # reason". A package passes only when Cargo.toml
+# pins it to a commit listed here, in full. Add a commit only after reviewing it; a change
+# that moves a pin moves its line.
+https://github.com/DioxusLabs/blitz 45496d9288b063719ebeae4e0761273f7881b3d7   # the book preview's HTML/CSS renderer (sp-app), unreleased fixes
+https://github.com/DioxusLabs/taffy 7d33901cc383489d9945ae796a1ceed0a935ef66   # the layout engine that blitz revision needs
+https://github.com/method-production-suite/method-libs fa7d430e17b56f0776b9bb64396cdc90e251230f   # the suite's shared crates (method-update, the updater)
+https://github.com/method-production-suite/method-reader 0b0544e1804b703de59554190fe245936f8fc02c   # this repository: rust/update-proof-0.13 builds the v0.13.0 tag's own updater (sp-update) to prove every release installs from 0.13.0

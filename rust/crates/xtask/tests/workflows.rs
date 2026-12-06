@@ -783,7 +783,7 @@ fn the_whole_lock_is_checked_for_crate_age_on_main_and_weekly() {
             .unwrap()
             .iter()
             .filter_map(|s| s["run"].as_str())
-            .find(|r| r.contains("check-crate-ages.py"))
+            .find(|r| r.contains("python3 -I scripts/check-crate-ages.py"))
             .unwrap_or_else(|| panic!("{file}: {job} runs no crate-age check"))
             .to_owned()
     };
@@ -796,4 +796,31 @@ fn the_whole_lock_is_checked_for_crate_age_on_main_and_weekly() {
     let weekly = run_of("weekly-toolchain.yml", "crate-ages");
     assert!(weekly.contains("--lock rust/Cargo.lock"));
     assert!(!weekly.contains("--only-changed"));
+}
+
+#[test]
+fn the_crate_age_script_is_compared_with_method_libs_and_runs_alone() {
+    // A file beside the script can stand in for one of Python's own modules
+    // unless it runs with -I, and the comparison would still pass.
+    let mut runs = 0;
+    for entry in std::fs::read_dir(root().join(".github/workflows")).unwrap() {
+        let path = entry.unwrap().path();
+        for line in std::fs::read_to_string(&path).unwrap().lines() {
+            if line.contains("python3") && line.contains("check-crate-ages.py") {
+                assert!(line.contains("python3 -I scripts/"), "{path:?}: {line}");
+                runs += 1;
+            }
+        }
+    }
+    assert_eq!(runs, 4);
+    let cooldown = &workflow("checks.yml")["jobs"]["cooldown"]["steps"];
+    let at = |what: &str| {
+        cooldown
+            .as_sequence()
+            .unwrap()
+            .iter()
+            .position(|s| s["run"].as_str().is_some_and(|r| r.contains(what)))
+            .unwrap_or_else(|| panic!("no step runs {what}"))
+    };
+    assert!(at("| cmp - scripts/check-crate-ages.py") < at("python3 -I scripts/"));
 }
