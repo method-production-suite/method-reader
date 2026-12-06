@@ -984,3 +984,27 @@ fn a_predictor_s_row_is_no_longer_than_its_data() {
     ));
     assert_eq!(opens(pdf(&objects)), Some((String::new(), false)));
 }
+
+#[test]
+fn a_page_pays_for_a_stream_that_fails_to_decode() {
+    let page = |filter: &str, body: &[u8], times: usize| {
+        let entries = format!("/Contents [{}]", "4 0 R ".repeat(times));
+        let mut objects: Vec<Vec<u8>> = one_page(&entries)
+            .into_iter()
+            .map(String::into_bytes)
+            .collect();
+        objects.push(bytes_stream(&format!("/Filter /{filter}"), body));
+        opens(pdf(&objects)).expect("opens").1
+    };
+    // No end mark.
+    let mut runs = run_length(b"", 32 << 20);
+    runs.pop();
+    // Then a code the table has not got to.
+    let mut codes = lzw(b"", 32 << 20);
+    codes.truncate(codes.len() - 4);
+    codes.extend([0xff; 64]);
+    for (filter, body) in [("RunLengthDecode", runs), ("LZWDecode", codes)] {
+        assert!(!page(filter, &body, 2), "{filter}");
+        assert!(page(filter, &body, 40), "{filter}");
+    }
+}

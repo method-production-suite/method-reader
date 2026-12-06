@@ -389,8 +389,13 @@ impl<'p> XRef<'p> {
         let before = hayro_syntax::limits::produced();
         let bytes = self.picture_bytes(s);
         let made = hayro_syntax::limits::produced().wrapping_sub(before);
-        let kept = bytes.as_ref().map_or(0, Vec::len);
-        self.spend(made.max(kept) as u64).then_some(bytes)?
+        // A stream that fails is no cheaper than reading it.
+        let read = match &bytes {
+            Some(b) => b.len(),
+            None => self.stream_raw(s).map_or(0, |b| b.len()),
+        };
+        self.spend(made.max(read).max(1024) as u64)
+            .then_some(bytes)?
     }
 
     /// [`Self::stream_bytes`] for a picture, which spends none of the work.
