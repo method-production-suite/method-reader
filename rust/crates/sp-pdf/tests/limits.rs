@@ -621,3 +621,21 @@ fn inline_images_have_a_limit() {
     assert!(!page_hits_a_limit(&page(1_000)));
     assert!(page_hits_a_limit(&page(400_000)));
 }
+
+#[test]
+fn inline_images_are_charged_for_what_their_dictionaries_hold() {
+    let page = |entries: &str, n: usize| {
+        let mut objects = one_page("/Contents 4 0 R");
+        let images: String = (0..n)
+            .map(|i| format!("BI /W 2 /H 2 /BPC 8 /CS /G {entries} ID {i:08} EI\n"))
+            .collect();
+        objects.push(stream("", &images));
+        objects
+    };
+    let keys: String = (0..1_000).map(|i| format!("/K{i} 0 ")).collect();
+    let list = format!("/K [{}]", "0 ".repeat(1_000));
+    for entries in [keys, list] {
+        assert!(!page_hits_a_limit(&page(&entries, 10)));
+        assert!(page_hits_a_limit(&page(&entries, 2_000)));
+    }
+}

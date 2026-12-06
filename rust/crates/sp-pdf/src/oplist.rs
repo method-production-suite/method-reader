@@ -486,9 +486,9 @@ impl<'x, 'p> OpListBuilder<'x, 'p> {
             if new > 0 {
                 xref.spend((new * size_of::<PageOp>()) as u64);
             }
-            let images = pre.parser.inline_images;
+            let images = pre.parser.inline_image_cost;
             if images > images_paid {
-                xref.spend((images - images_paid) as u64 * crate::obj::INLINE_IMAGE_COST);
+                xref.spend(images - images_paid);
                 images_paid = images;
             }
             if xref.must_stop(frame.stack.len()) {

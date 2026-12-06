@@ -485,8 +485,9 @@ pub struct Parser<'a> {
     objects: usize,
     /// Objects read so far in all.
     pub made: usize,
-    /// Inline images read so far, each counted once however often it is drawn.
-    pub inline_images: usize,
+    /// What the inline images read so far take to keep, each counted once
+    /// however often it is drawn.
+    pub inline_image_cost: u64,
     /// Per inline image stream (by pointer): its pdf.js cacheKey.
     pub inline_keys: HashMap<*const Stream, String>,
 }
@@ -505,7 +506,7 @@ impl<'a> Parser<'a> {
             depth: 0,
             objects: 0,
             made: 0,
-            inline_images: 0,
+            inline_image_cost: 0,
             inline_keys: HashMap::new(),
         })
     }
@@ -854,6 +855,7 @@ impl<'a> Parser<'a> {
     }
 
     fn make_inline_image(&mut self) -> Result<Rc<Stream>, FormatError> {
+        let made = self.made;
         let mut dict = Dict::default();
         while !self.buf1.is_cmd("ID") && !matches!(self.buf1, Tok::Eof) {
             let key = match &self.buf1 {
@@ -905,7 +907,8 @@ impl<'a> Parser<'a> {
             }
             cache_key = Some(key);
         }
-        self.inline_images += 1;
+        self.inline_image_cost += crate::obj::INLINE_IMAGE_COST
+            + (self.made - made) as u64 * crate::obj::INLINE_IMAGE_OBJECT_COST;
         let stream = Rc::new(Stream {
             dict: Rc::new(dict),
             source: StreamSource::Inline(bytes),

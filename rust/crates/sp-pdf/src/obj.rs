@@ -241,8 +241,11 @@ pub const WORK_BUDGET: u64 = 512 << 20;
 /// What running a content stream spends, besides its length.
 pub const RUN_COST: u64 = 4096;
 
-/// What keeping one inline image spends.
+/// What keeping one inline image spends, besides what its dictionary holds.
 pub const INLINE_IMAGE_COST: u64 = 1024;
+
+/// What each object in its dictionary, at any depth, spends.
+pub const INLINE_IMAGE_OBJECT_COST: u64 = 192;
 
 /// How many saved states (`q`) a content stream may leave unrestored at
 /// once. A real one saves a few deep.

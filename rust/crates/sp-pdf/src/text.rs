@@ -240,10 +240,9 @@ impl<'x, 'p> TextExtractor<'x, 'p> {
             if new > 0 {
                 self.xref.spend((new * size_of::<TextItem>()) as u64);
             }
-            let images = pre.parser.inline_images;
+            let images = pre.parser.inline_image_cost;
             if images > images_paid {
-                self.xref
-                    .spend((images - images_paid) as u64 * crate::obj::INLINE_IMAGE_COST);
+                self.xref.spend(images - images_paid);
                 images_paid = images;
             }
             if self.xref.must_stop(sm.stack.len()) {
