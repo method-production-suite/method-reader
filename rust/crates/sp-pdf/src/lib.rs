@@ -95,9 +95,14 @@ impl Document {
     /// the way pdf.js shares them (and named by the page that first used
     /// them).
     pub fn reader(&self) -> Reader<'_> {
+        self.reader_within(obj::READ_TIME)
+    }
+
+    /// [`Self::reader`], with this long to read the pages.
+    pub fn reader_within(&self, time: std::time::Duration) -> Reader<'_> {
         Reader {
             pdf: &self.pdf,
-            xref: XRef::new(&self.pdf),
+            xref: XRef::within(&self.pdf, time),
             state: DocState {
                 fonts: FontLoader::new(),
                 global_images: GlobalImages::default(),

@@ -11,6 +11,7 @@
 use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::time::{Duration, Instant};
 
 use hayro_syntax::object::{MaybeRef, Object, ObjectIdentifier};
 
@@ -227,6 +228,9 @@ pub struct XRef<'p> {
     cmap_budget: Cell<u64>,
     /// What is left of [`WORK_BUDGET`].
     work: Cell<u64>,
+    /// When reading pages has to end, and whether it has.
+    deadline: Instant,
+    time_up: Cell<bool>,
     /// Whether a limit has left part of the document unread.
     limit_hit: Cell<bool>,
 }
@@ -237,6 +241,11 @@ pub struct XRef<'p> {
 /// those others again, so the file's own size is no limit. Pictures are not
 /// in it: they have limits of their own.
 pub const WORK_BUDGET: u64 = 512 << 20;
+
+/// How long reading one document's pages may take. [`WORK_BUDGET`] is what
+/// should stop it; this is for work that budget does not count. A whole
+/// script takes well under a second.
+pub const READ_TIME: Duration = Duration::from_secs(60);
 
 /// What running a content stream spends, besides its length.
 pub const RUN_COST: u64 = 4096;
@@ -253,11 +262,18 @@ pub const MAX_SAVES: usize = 10_000;
 
 impl<'p> XRef<'p> {
     pub fn new(pdf: &'p hayro_syntax::Pdf) -> Self {
+        Self::within(pdf, READ_TIME)
+    }
+
+    /// [`Self::new`], with this long to read the pages.
+    pub fn within(pdf: &'p hayro_syntax::Pdf, time: Duration) -> Self {
         Self {
             pdf,
             cache: RefCell::new(HashMap::new()),
             cmap_budget: Cell::new(crate::cmap::CMAP_BUDGET),
             work: Cell::new(WORK_BUDGET),
+            deadline: Instant::now() + time,
+            time_up: Cell::new(false),
             limit_hit: Cell::new(false),
         }
     }
@@ -284,13 +300,17 @@ impl<'p> XRef<'p> {
         left > 0
     }
 
-    /// Whether a page's content has to stop here: the work is spent, or it
-    /// has `saves` states saved.
+    /// Whether a page's content has to stop here: the work is spent, the
+    /// time is up, or it has `saves` states saved.
     pub fn must_stop(&self, saves: usize) -> bool {
         if saves > MAX_SAVES {
             self.limit_hit.set(true);
         }
-        saves > MAX_SAVES || self.work.get() == 0
+        if !self.time_up.get() && Instant::now() >= self.deadline {
+            self.time_up.set(true);
+            self.limit_hit.set(true);
+        }
+        saves > MAX_SAVES || self.time_up.get() || self.work.get() == 0
     }
 
     /// What the document's pages have spent of [`WORK_BUDGET`].

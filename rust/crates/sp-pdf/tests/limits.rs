@@ -639,3 +639,19 @@ fn inline_images_are_charged_for_what_their_dictionaries_hold() {
         assert!(page_hits_a_limit(&page(&entries, 2_000)));
     }
 }
+
+#[test]
+fn reading_stops_when_its_time_is_up() {
+    let mut objects = one_page(
+        "/Contents 4 0 R /Resources << /Font << /F << /Type /Font /Subtype /Type1 \
+         /BaseFont /Courier >> >> >>",
+    );
+    objects.push(stream("", "BT /F 12 Tf 72 700 Td (A) Tj ET"));
+    let read = |limit| {
+        let doc = sp_pdf::Document::load(pdf(&objects)).expect("loads");
+        let mut reader = doc.reader_within(limit);
+        (reader.page(0).items.len(), reader.limit_hit())
+    };
+    assert_eq!(read(sp_pdf::obj::READ_TIME), (1, false));
+    assert_eq!(read(std::time::Duration::ZERO), (0, true));
+}
