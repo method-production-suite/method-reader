@@ -50,8 +50,9 @@ jobs:
   # The 14-day supply-chain cooldown (scripts/check-crate-ages.py, the suite's
   # shared copy): a crates.io package this change adds or bumps must be at
   # least 14 days old, unless scripts/crate-age-exceptions.txt names it as a
-  # security fix; a git package must come from an allowlisted repository at a
-  # pinned commit. A pull request checks only what it changed, against
+  # security fix; a git package must be at a commit scripts/crate-age-git-allow.txt
+  # lists. python3 -I, always: without it a file beside the script could
+  # stand in for one of Python's own modules. A pull request checks only what it changed, against
   # main; a push to main checks the whole lock.
   cooldown:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
@@ -61,6 +62,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+      - name: The crate-age script is method-libs' own
+        env:
+          METHOD_LIBS: 538a0a727b150f7fa65d37807fec3e6516c59581
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          libs=method-production-suite/method-libs
+          # On main: GitHub also serves a fork's commits under this repository's name.
+          status="$(gh api "repos/$libs/compare/$METHOD_LIBS...main" --jq .status)"
+          case "$status" in ahead | identical) ;; *) echo "::error::$METHOD_LIBS is not on method-libs' main"; exit 1 ;; esac
+          curl -fsSL --retry 5 "https://raw.githubusercontent.com/$libs/$METHOD_LIBS/scripts/check-crate-ages.py" | cmp - scripts/check-crate-ages.py
       - name: Check crate ages
         env:
           EVENT: ${{ github.event_name }}
@@ -81,7 +93,7 @@ jobs:
             base=origin/main
           fi
           if [ -n "$base" ]; then
-            python3 scripts/check-crate-ages.py --lock rust/Cargo.lock --only-changed "$base"
+            python3 -I scripts/check-crate-ages.py --lock rust/Cargo.lock --only-changed "$base"
           else
-            python3 scripts/check-crate-ages.py --lock rust/Cargo.lock
+            python3 -I scripts/check-crate-ages.py --lock rust/Cargo.lock
           fi
