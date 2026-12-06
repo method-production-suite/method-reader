@@ -391,8 +391,8 @@ pub fn convert_pdf(bytes: Vec<u8>, opts: ConvertOptions) -> Result<ConvertResult
 /// Said of a book whose PDF went past one of sp-pdf's limits. The limits are
 /// far above any real script's needs, but a PDF past one still makes a book,
 /// and nothing in it would say that some of it is wrong.
-pub const LIMIT_WARNING: &str = "this PDF is too complex to read in full, so some of its text or \
-                                 pictures may be missing or wrong. Check the book against the PDF";
+pub const LIMIT_WARNING: &str = "This PDF is too complex to read in full, so some of its text or \
+                                 pictures may be missing or wrong. Check the book against the PDF.";
 
 /// `convertPdf`, from facts already read (an oracle dump's, or a test's).
 pub fn convert_facts(
