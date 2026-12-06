@@ -121,6 +121,11 @@ impl Flow {
         self.set_phase(phase);
     }
 
+    /// Windows and Linux: say `version` is out. There is no offer to run.
+    pub fn announce(&mut self, version: String) {
+        self.set_phase(Some(Phase::Announced { version }));
+    }
+
     /// Whether the update `version` is already downloaded and waiting.
     pub fn is_ready(&self, version: &str) -> bool {
         matches!(&self.phase, Some(Phase::Ready { version: v, .. }) if v == version)

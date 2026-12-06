@@ -1272,7 +1272,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d045de693cb712d0b22c6a64be5b953f67b3ce00ab5ad3dd5d8b441886ab8e1a"
 dependencies = [
  "quote",
- "syn 2.0.119",
+ "syn 3.0.6",
 ]
 
 [[package]]
@@ -3332,7 +3332,7 @@ dependencies = [
 [[package]]
 name = "method-update"
 version = "0.1.0"
-source = "git+https://github.com/method-production-suite/method-libs?rev=fa7d430e17b56f0776b9bb64396cdc90e251230f#fa7d430e17b56f0776b9bb64396cdc90e251230f"
+source = "git+https://github.com/method-production-suite/method-libs?rev=02d8dac9a8c2049d576b310fcc85ace5cb80a3b1#02d8dac9a8c2049d576b310fcc85ace5cb80a3b1"
 dependencies = [
  "base64",
  "flate2",

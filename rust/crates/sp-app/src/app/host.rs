@@ -48,6 +48,11 @@ pub trait Speaker {
 pub trait Updater: Send + Sync {
     /// Whether this build can update itself at all.
     fn ready(&self) -> bool;
+    /// Whether a copy that can't update itself says when a newer version is
+    /// out (Windows and Linux).
+    fn announces(&self) -> bool {
+        false
+    }
     fn check(&self) -> Result<Option<Found>, String>;
     /// Download and verify, ahead of any click, the update the last check
     /// found, and keep it for [`Updater::install`], so "Update ready" means
@@ -423,6 +428,19 @@ fn check_now() -> Result<Option<method_update::Update>, String> {
     method_update::check(&config(), &current).map_err(|e| e.to_string())
 }
 
+/// The same question on Windows and Linux: only the version is read, and
+/// nothing is downloaded.
+fn newer_now() -> Result<Option<Found>, String> {
+    let current = method_update::manifest::parse_version(env!("CARGO_PKG_VERSION"))?;
+    let newer =
+        method_update::transport::newer_version(&config(), &current).map_err(|e| e.to_string())?;
+    Ok(newer.map(|version| Found {
+        version: version.to_string(),
+        current_version: current.to_string(),
+        body: None,
+    }))
+}
+
 fn config() -> method_update::Config {
     sp_update_config::update_config().transport(Some(method_update::Installer::App))
 }
@@ -523,7 +541,13 @@ impl Updater for ManifestUpdater {
     fn ready(&self) -> bool {
         self.bundle.is_some()
     }
+    fn announces(&self) -> bool {
+        !cfg!(target_os = "macos")
+    }
     fn check(&self) -> Result<Option<Found>, String> {
+        if self.announces() {
+            return newer_now();
+        }
         let found = admit(&self.high_water, check_now()?)?;
         *self.last.lock().unwrap_or_else(|e| e.into_inner()) = found.clone();
         Ok(found.map(|u| Found {
@@ -788,6 +812,7 @@ impl Poster for FakePoster {
 #[cfg(any(test, feature = "fakes"))]
 pub struct FakeUpdater {
     pub ready: bool,
+    pub announces: bool,
     pub found: Result<Option<Found>, String>,
     pub can_restart: bool,
     pub quiet: std::time::Duration,
@@ -805,6 +830,7 @@ impl Default for FakeUpdater {
     fn default() -> Self {
         Self {
             ready: true,
+            announces: false,
             found: Ok(None),
             can_restart: true,
             quiet: ENGINE_QUIET,
@@ -877,6 +903,9 @@ fn fake_update(f: Found) -> method_update::Update {
 
 #[cfg(any(test, feature = "fakes"))]
 impl Updater for FakeUpdater {
+    fn announces(&self) -> bool {
+        self.announces
+    }
     fn ready(&self) -> bool {
         self.ready
     }
