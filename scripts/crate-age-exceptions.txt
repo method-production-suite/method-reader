@@ -1,8 +1,9 @@
 # Exact versions allowed under the 14-day cooldown, read by scripts/check-crate-ages.py.
 # One "name version  # reason" per line, and the reason says its kind (SUITE-STANDARDS.md
 # section 6); the script refuses a line that says neither:
-#   - a security fix that cannot wait: the reason names its RUSTSEC id (RUSTSEC-YYYY-NNNN),
-#     or its GitHub advisory id (GHSA-xxxx-xxxx-xxxx) while RustSec has none yet.
+#   - a security fix that cannot wait: the reason names its RUSTSEC id and its crate
+#     (RUSTSEC-YYYY-NNNN for NAME), or its GitHub advisory id (GHSA-xxxx-xxxx-xxxx for
+#     NAME) while RustSec has none yet.
 #     The release workflow (--release) honours these.
 #   - a version already in the lock, waiting out its cooldown: the reason starts
 #     "ages-out YYYY-MM-DD" (the day it turns 14 days old). A release ignores these, so it
@@ -11,5 +12,5 @@
 #     override", then who approved it, when, and "release vX.Y.Z". The release workflow
 #     honours it for that tag only.
 # Remove a line once the version is 14 days old.
-cookie 0.18.3  # RUSTSEC-2026-0594: private cookies encrypted with OS-generated nonces; ages-out 2026-12-07
-pin-project-lite 0.2.19  # ages-out 2026-12-16: every earlier 0.2.x is yanked upstream (no RUSTSEC id), so no version old enough remains
+cookie 0.18.3  # RUSTSEC-2026-0594 for cookie: private cookies encrypted with OS-generated nonces; ages-out 2026-12-07
+pin-project-lite 0.2.19  # ages-out 2026-12-16: every earlier version new enough for tokio (0.2.11 on) is yanked upstream, with no RUSTSEC id

@@ -117,11 +117,18 @@ fn the_checks_run_the_release_crate_age_check_over_the_whole_lock_before_any_bui
     let rel = rel();
     let checks = job(&rel, "checks");
     let ages = step_index(checks, |st| {
-        s(st, "run").contains(r#"python3 scripts/check-crate-ages.py --lock "$lock" --release"#)
+        s(st, "run").contains(r#"python3 -I scripts/check-crate-ages.py --lock "$lock" --release"#)
     })
     .expect("the crate-age step");
     let run = s(steps(checks)[ages], "run");
     assert!(!run.contains("--only-changed"));
+    // A rehearsal builds beside the signing keys too, so it has no laxer run
+    // of its own; github.ref_name there is main, not the release.
+    assert_eq!(run.matches("check-crate-ages.py").count(), 1, "{run}");
+    assert_eq!(
+        s(&steps(checks)[ages]["env"], "TAG"),
+        "${{ inputs.rehearse_version && format('v{0}', inputs.rehearse_version) || github.ref_name }}"
+    );
     // Every lock the release compiles from: the workspace, and the two
     // update proofs the handover gate builds in their own workspaces.
     assert!(

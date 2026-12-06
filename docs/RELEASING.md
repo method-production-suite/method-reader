@@ -92,9 +92,9 @@ build is not run by hand as well. It makes no tag and no release.
    It runs every check, build, signature, notarization and staple, every
    bundle check and the old window's update into the new build. It skips
    every step that would write to a release: the draft, the uploads, the
-   checksums, `latest.json` and the draft check. A rehearsal honours the
-   crate-age list's age-out entries, as main does; the real tag run does
-   not. It runs only from main, since it uses the real signing keys.
+   checksums, `latest.json` and the draft check. Like the real tag run, it
+   refuses a crate the crate-age list holds as ageing out. It runs only
+   from main, since it uses the real signing keys.
 2. Delete the rehearsal's artifacts as soon as it is green. They are signed
    builds that are not a release, and GitHub would otherwise keep them for
    a day (`RUN` is the rehearsal's run id):
