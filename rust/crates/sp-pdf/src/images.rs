@@ -685,6 +685,36 @@ fn jpx_properties(data: &[u8]) -> Result<(u32, u32, u32), ImageError> {
     Err(ImageError)
 }
 
+/// At most how many channels decoding this JPEG 2000 file can make: the most
+/// any codestream header, palette or channel map in it declares. The decoder
+/// does not say before it decodes. Everything in the file that looks like one
+/// of the three counts, so a second one cannot hide the one that is read; a
+/// chance match needs four bytes to agree.
+fn jpx_channels(data: &[u8]) -> usize {
+    let be = |at: usize, n: usize| -> usize {
+        (at..at + n).fold(0, |v, i| {
+            (v << 8) | usize::from(data.get(i).copied().unwrap_or(0))
+        })
+    };
+    let mut most = 1;
+    for (i, b) in data.windows(4).enumerate() {
+        let channels = match b {
+            // SOC then SIZ, as every codestream starts: Csiz.
+            [0xff, 0x4f, 0xff, 0x51] => be(i + 40, 2),
+            b"pclr" => be(i + 6, 1),
+            // Four bytes an entry; a length of 0 or 1 is said elsewhere, so
+            // take the most the file could hold.
+            b"cmap" if i >= 4 => match be(i - 4, 4) {
+                0 | 1 => data.len() / 4,
+                len => len.min(data.len()).saturating_sub(8) / 4,
+            },
+            _ => continue,
+        };
+        most = most.max(channels);
+    }
+    most
+}
+
 /// What OpenJPEG's pdf.js glue returns: 8-bit samples, interleaved, laid
 /// out for `numComponents` (0 meaning RGBA).
 fn decode_jpx(
@@ -708,6 +738,15 @@ fn decode_jpx(
         },
     };
     let image = hayro_jpeg2000::Image::new(data, &settings).map_err(|_| ImageError)?;
+    // The size this will really decode at, from the header the decoder read
+    // and after any reduction it could make: `jpx_properties` may have found
+    // another header, and a picture may have no smaller size to decode at.
+    // Every channel is a buffer of that size.
+    let pixels = u64::from(image.width()) * u64::from(image.height());
+    let channels = jpx_channels(data).max(num_components) as u64;
+    if pixels > MAX_PIXELS as u64 || pixels * channels > 4 * MAX_PIXELS as u64 {
+        return Err(ImageError);
+    }
     let mut ctx = hayro_jpeg2000::DecoderContext::default();
     let decoded = image.decode(&mut ctx).map_err(|_| ImageError)?;
     let comps = decoded.components();

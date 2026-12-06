@@ -139,12 +139,14 @@ fn stream(dict: &str, body: &str) -> String {
 }
 
 /// A one-page PDF of these objects, numbered from 1; 1 is the catalog.
-fn pdf(objects: &[String]) -> Vec<u8> {
+fn pdf<T: AsRef<[u8]>>(objects: &[T]) -> Vec<u8> {
     let mut out = b"%PDF-1.4\n".to_vec();
     let mut offsets = Vec::new();
     for (i, o) in objects.iter().enumerate() {
         offsets.push(out.len());
-        out.extend(format!("{} 0 obj\n{o}\nendobj\n", i + 1).into_bytes());
+        out.extend(format!("{} 0 obj\n", i + 1).into_bytes());
+        out.extend(o.as_ref());
+        out.extend(b"\nendobj\n");
     }
     let xref = out.len();
     out.extend(format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1).into_bytes());
@@ -187,4 +189,115 @@ fn a_tiling_pattern_that_selects_itself_stops() {
             .flatten()
             .any(|op| matches!(op, sp_pdf::PageOp::Transform { .. }))
     );
+}
+
+// ---- JPEG 2000 ----------------------------------------------------------------------
+
+/// The committed fixture's codestream (64 x 48, three components, one tile),
+/// its image and tile made `w x h`.
+fn codestream(w: u32, h: u32) -> Vec<u8> {
+    let path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tests/fixtures/jpx.pdf");
+    let file = std::fs::read(path).expect("jpx.pdf");
+    let start = file
+        .windows(4)
+        .position(|b| b == [0xff, 0x4f, 0xff, 0x51])
+        .expect("a codestream");
+    let mut c = file[start..start + 866].to_vec();
+    for (at, n) in [(8, w), (12, h), (24, w), (28, h)] {
+        c[at..at + 4].copy_from_slice(&n.to_be_bytes());
+    }
+    c
+}
+
+fn jp2_box(kind: &[u8; 4], data: &[u8]) -> Vec<u8> {
+    let len = u32::try_from(data.len() + 8).unwrap();
+    [&len.to_be_bytes()[..], kind, data].concat()
+}
+
+/// A JP2 file: `before`, then a header box holding `header` after its color
+/// box, then the codestream.
+fn jp2(before: &[u8], header: &[u8], codestream: &[u8]) -> Vec<u8> {
+    let color = jp2_box(b"colr", &[1, 0, 0, 0, 0, 0, 16]);
+    [
+        jp2_box(b"jP  ", &[0x0d, 0x0a, 0x87, 0x0a]),
+        jp2_box(b"ftyp", b"jp2 \0\0\0\0jp2 "),
+        before.to_vec(),
+        jp2_box(b"jp2h", &[color, header.to_vec()].concat()),
+        jp2_box(b"jp2c", codestream),
+    ]
+    .concat()
+}
+
+/// Whether a page painting this JPEG 2000 file gives a picture.
+fn jpx_decodes(file: &[u8]) -> bool {
+    let picture = [
+        format!(
+            "<< /Type /XObject /Subtype /Image /Width 64 /Height 48 /Filter /JPXDecode \
+             /Length {} >>stream\n",
+            file.len()
+        )
+        .as_bytes(),
+        file,
+        b"\nendstream",
+    ]
+    .concat();
+    let doc = sp_pdf::Document::load(pdf(&[
+        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R \
+          /Resources << /XObject << /Im1 5 0 R >> >> >>"
+            .to_vec(),
+        stream("", "q 400 0 0 300 72 400 cm /Im1 Do Q").into_bytes(),
+        picture,
+    ]))
+    .expect("loads");
+    let mut reader = doc.reader();
+    let page = reader.page(0);
+    let id = page.ops.iter().flatten().find_map(|op| match op {
+        sp_pdf::PageOp::PaintImage { obj_id, .. } => Some(obj_id.clone()),
+        _ => None,
+    });
+    id.is_some_and(|id| sp_pdf::image_fact(&reader, &id).is_some())
+}
+
+/// The start of a codestream header saying 64 x 48, in a box nothing reads.
+fn small_header_elsewhere() -> Vec<u8> {
+    jp2_box(b"free", &codestream(64, 48)[2..60])
+}
+
+#[test]
+fn an_ordinary_jpeg_2000_picture_decodes_bare_and_in_a_jp2() {
+    let c = codestream(64, 48);
+    assert!(jpx_decodes(&c));
+    assert!(jpx_decodes(&jp2(&small_header_elsewhere(), &[], &c)));
+}
+
+#[test]
+fn a_jpeg_2000_picture_is_measured_by_the_header_its_decoder_reads() {
+    let big = jp2(&small_header_elsewhere(), &[], &codestream(9000, 9000));
+    assert!(!jpx_decodes(&big));
+}
+
+#[test]
+fn a_jpeg_2000_picture_that_cannot_be_decoded_smaller_is_refused_past_the_cap() {
+    let mut c = codestream(9000, 9000);
+    let cod = c.windows(2).position(|b| b == [0xff, 0x52]).unwrap();
+    c[cod + 9] = 0; // no resolution levels to leave out
+    assert!(!jpx_decodes(&c));
+}
+
+#[test]
+fn a_jpeg_2000_picture_is_measured_with_every_channel_it_maps() {
+    let palette = jp2_box(b"pclr", &[0, 1, 1, 7, 0]);
+    let map = |n: usize| jp2_box(b"cmap", &[0u8, 0, 1, 0].repeat(n));
+    let file = |n: usize| {
+        jp2(
+            &[],
+            &[palette.clone(), map(n)].concat(),
+            &codestream(1024, 1024),
+        )
+    };
+    assert!(jpx_decodes(&file(3)));
+    assert!(!jpx_decodes(&file(300)));
 }
