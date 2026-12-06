@@ -7,8 +7,9 @@ use egui::{Color32, Id, Rect, Sense, Shape, Stroke, Ui, Vec2, accesskit};
 use serde_json::Value;
 
 use super::bookview::{BOOK_EM, Place, sheet};
+use super::host::Ask;
 use super::widgets::{self, Look};
-use super::{App, Purpose as AppPurpose};
+use super::{AfterDialog, App, Purpose as AppPurpose};
 use crate::engine::{Reply, Request};
 use crate::model::convert::{
     self as m, Library, LibraryAction, Progress, Refusal, failure_for, internal_failure,
@@ -98,12 +99,13 @@ pub fn draw_well(app: &mut App) {
 
 /// Ask the OS for a screenplay (the well's button and Cmd/Ctrl-O).
 pub fn choose(app: &mut App) {
-    if app.convert.converting || !app.dialogs.try_open(&mut app.busy) {
-        return;
+    if !app.convert.converting {
+        app.ask(Ask::Screenplay, AfterDialog::Convert);
     }
-    let picked = app.host.dialogs.pick_screenplay();
-    let now = app.now();
-    app.dialogs.closed(&mut app.busy, now);
+}
+
+/// The open dialog closed.
+pub fn chosen(app: &mut App, picked: Option<String>) {
     app.restore_focus = true;
     if let Some(path) = picked {
         convert_path(app, &path, false);
@@ -484,31 +486,33 @@ fn library_run(app: &mut App, action: LibraryAction) {
     let Some(library) = app.convert.library.clone() else {
         return;
     };
-    let mut path = None;
     if action == LibraryAction::Change {
-        if !app.dialogs.try_open(&mut app.busy) {
-            return;
+        let start = library.path.clone();
+        let previous = library.path;
+        if app.ask(Ask::Folder { start }, AfterDialog::Library { previous }) {
+            app.convert.library_busy = true;
         }
-        app.convert.library_busy = true;
-        let picked = app.host.dialogs.pick_folder(&library.path);
-        let now = app.now();
-        app.dialogs.closed(&mut app.busy, now);
-        app.restore_focus = true;
-        app.convert.library_busy = false;
-        match picked {
-            Some(p) if p != library.path => path = Some(p),
-            _ => return,
-        }
+        return;
     }
+    library_write(app, action, library.path, None);
+}
+
+/// The library's folder dialog closed.
+pub fn library_picked(app: &mut App, previous: String, picked: Option<String>) {
+    app.restore_focus = true;
+    app.convert.library_busy = false;
+    if let Some(path) = picked.filter(|p| *p != previous) {
+        library_write(app, LibraryAction::Change, previous, Some(path));
+    }
+}
+
+fn library_write(app: &mut App, action: LibraryAction, previous: String, path: Option<String>) {
     app.convert.library_busy = true;
     app.call(
         Request::SetAppSettings {
             json: m::library_change_args(path.as_deref()),
         },
-        AppPurpose::Convert(Purpose::LibraryWrite {
-            action,
-            previous: library.path,
-        }),
+        AppPurpose::Convert(Purpose::LibraryWrite { action, previous }),
     );
 }
 

@@ -26,6 +26,8 @@ pub mod widgets;
 
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
 use egui::{Id, Ui};
 use serde_json::Value;
@@ -82,6 +84,10 @@ pub struct App {
     rt: Runtime,
     pub busy: Busy,
     pub dialogs: Dialogs,
+    /// The dialog that is up: its answer to come, and what it is for.
+    dialog: Option<(Receiver<Option<String>>, AfterDialog)>,
+    /// The same fact, for [`DialogGuard`].
+    dialog_up: Arc<AtomicBool>,
     pub queue: BookQueue,
     waiting_turns: HashMap<TurnId, (Request, Purpose)>,
     jobs: HashMap<JobId, Job>,
@@ -165,6 +171,8 @@ impl App {
             rt: Runtime::new(engine, mode),
             busy: Busy::default(),
             dialogs: Dialogs::default(),
+            dialog: None,
+            dialog_up: Arc::default(),
             queue: BookQueue::default(),
             waiting_turns: HashMap::new(),
             jobs: HashMap::new(),
@@ -267,6 +275,52 @@ impl App {
         self.host.reduced_motion()
     }
 
+    /// Show a native dialog, unless one is up: false. Its answer reaches
+    /// `after` at the top of a later frame.
+    pub fn ask(&mut self, ask: host::Ask, after: AfterDialog) -> bool {
+        if !self.dialogs.try_open(&mut self.busy) {
+            return false;
+        }
+        let (tx, rx) = channel();
+        let repaint = self.repaint.clone();
+        self.dialog = Some((rx, after));
+        self.dialog_up.store(true, Ordering::Relaxed);
+        self.host.dialogs.open(
+            ask,
+            Box::new(move |picked| {
+                let _ = tx.send(picked);
+                if let Some(ctx) = repaint {
+                    ctx.request_repaint();
+                }
+            }),
+        );
+        true
+    }
+
+    fn pump_dialog(&mut self) {
+        let Some((rx, _)) = &self.dialog else {
+            return;
+        };
+        let picked = match rx.try_recv() {
+            Ok(picked) => picked,
+            Err(TryRecvError::Empty) => return,
+            // Gone without an answer: as if cancelled.
+            Err(TryRecvError::Disconnected) => None,
+        };
+        let Some((_, after)) = self.dialog.take() else {
+            return;
+        };
+        let now = self.now();
+        self.dialogs.closed(&mut self.busy, now);
+        self.dialog_up.store(false, Ordering::Relaxed);
+        self.wakes.moving();
+        match after {
+            AfterDialog::Convert => convert::chosen(self, picked),
+            AfterDialog::Library { previous } => convert::library_picked(self, previous, picked),
+            AfterDialog::Save(save) => panel::save_picked(self, *save, picked),
+        }
+    }
+
     /// Run an engine call, counted toward busy when it is somebody's work.
     pub fn call(&mut self, request: Request, purpose: Purpose) {
         self.start(request, purpose, None);
@@ -354,6 +408,7 @@ impl App {
 
     /// Everything that has arrived since the last frame.
     pub fn pump(&mut self) {
+        self.pump_dialog();
         let refused = std::mem::take(&mut self.refused);
         let events = self.rt.poll();
         if !refused.is_empty() || !events.is_empty() {
@@ -572,7 +627,7 @@ impl App {
     pub fn frame(&mut self, ui: &mut Ui) {
         #[cfg(target_os = "macos")]
         if let Some(menus) = &self.menus {
-            let chosen = menus.pump(ui.ctx());
+            let chosen = menus.pump(ui.ctx(), self.dialogs.is_open());
             self.help_chosen.extend(chosen);
             menus.sync(
                 self.update.usable(&self.host),
@@ -582,10 +637,15 @@ impl App {
         for item in std::mem::take(&mut self.help_chosen) {
             help::choose(self, item);
         }
+        if self.dialogs.is_open() && ui.input(|i| i.viewport().close_requested()) {
+            ui.ctx()
+                .send_viewport_cmd(egui::ViewportCommand::CancelClose);
+        }
         if !self.fonts_set {
             self.fonts_set = true;
             ui.ctx().set_fonts(crate::fonts::definitions());
             theme::apply_style(ui.ctx());
+            ui.ctx().add_plugin(DialogGuard(self.dialog_up.clone()));
             // The window's spacing is the stylesheet's rem scale (6.4, 12.8,
             // 19.2 points), which lands between pixels as a browser's does;
             // egui's debug-build "Unaligned" overlay would paint over it.
@@ -733,6 +793,43 @@ pub fn native_options() -> eframe::NativeOptions {
 
 /// eframe's window: the App, drawn once a frame.
 pub struct Window(pub App);
+
+/// What a native dialog's answer is for.
+pub enum AfterDialog {
+    Convert,
+    Library { previous: String },
+    Save(Box<panel::Save>),
+}
+
+/// While a native dialog is up the window draws but takes no input, whether
+/// or not the system blocks it: nothing can be pressed twice, and nothing
+/// changes under the dialog. A key or button let go still counts, or it
+/// would be held down for ever.
+struct DialogGuard(Arc<AtomicBool>);
+
+impl egui::Plugin for DialogGuard {
+    fn debug_name(&self) -> &'static str {
+        "DialogGuard"
+    }
+
+    fn input_hook(&mut self, _ctx: &egui::Context, input: &mut egui::RawInput) {
+        if !self.0.load(Ordering::Relaxed) {
+            return;
+        }
+        use egui::Event;
+        input.events.retain(|e| {
+            matches!(
+                e,
+                Event::WindowFocused(_)
+                    | Event::PointerGone
+                    | Event::Key { pressed: false, .. }
+                    | Event::PointerButton { pressed: false, .. }
+            )
+        });
+        input.dropped_files.clear();
+        input.hovered_files.clear();
+    }
+}
 
 impl eframe::App for Window {
     fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
