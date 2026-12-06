@@ -67,3 +67,124 @@ fn a_destination_past_its_length_limit_makes_the_cmap_unusable() {
         assert!(parse_cmap(&cmap(&body)).is_err(), "{}", &body[..20]);
     }
 }
+
+// ---- nesting ------------------------------------------------------------------------
+
+/// `n` opening brackets around a 0, then as many closing ones.
+fn nested(open: &str, close: &str, n: usize) -> Vec<u8> {
+    format!("{}0{} ", open.repeat(n), close.repeat(n)).into_bytes()
+}
+
+#[test]
+fn operands_nested_past_the_limit_are_refused_and_inside_it_are_read() {
+    use sp_pdf::lexer::{PARSER_MAX_DEPTH, Parser};
+    for (open, close) in [("[", "]"), ("<</A ", ">>")] {
+        let at = nested(open, close, PARSER_MAX_DEPTH);
+        assert!(Parser::new(&at).unwrap().get_obj().is_ok(), "{open}");
+        let past = nested(open, close, PARSER_MAX_DEPTH + 1);
+        assert!(Parser::new(&past).unwrap().get_obj().is_err(), "{open}");
+        // Enough to overflow the stack without a limit.
+        let far = nested(open, close, 200_000);
+        assert!(Parser::new(&far).unwrap().get_obj().is_err(), "{open}");
+    }
+}
+
+#[test]
+fn the_nesting_count_is_of_what_is_open_not_of_everything_read() {
+    use sp_pdf::lexer::{PARSER_MAX_DEPTH, Parser};
+    let many = "[ ] ".repeat(PARSER_MAX_DEPTH * 4).into_bytes();
+    let mut parser = Parser::new(&many).unwrap();
+    for _ in 0..PARSER_MAX_DEPTH * 4 {
+        assert!(parser.get_obj().is_ok());
+    }
+}
+
+// ---- JPEG components ----------------------------------------------------------------
+
+/// An 8 x 8 baseline JPEG whose frame declares `n` components and whose one
+/// scan carries the first.
+fn jpeg_with_components(n: u8) -> Vec<u8> {
+    let mut j = vec![0xff, 0xd8, 0xff, 0xdb, 0x00, 0x43, 0x00];
+    j.extend([1u8; 64]);
+    j.extend([0xff, 0xc0]);
+    j.extend((8 + 3 * u16::from(n)).to_be_bytes());
+    j.extend([0x08, 0x00, 0x08, 0x00, 0x08, n]);
+    for id in 1..=n {
+        j.extend([id, 0x11, 0x00]);
+    }
+    for class in [0x00, 0x10] {
+        j.extend([0xff, 0xc4, 0x00, 0x14, class, 0x01]);
+        j.extend([0u8; 15]);
+        j.push(0x00);
+    }
+    j.extend([0xff, 0xda, 0x00, 0x08, 0x01, 0x01, 0x00, 0x00, 0x3f, 0x00]);
+    j.extend([0x3f, 0xff, 0xd9]);
+    j
+}
+
+#[test]
+fn a_jpeg_frame_with_more_than_four_components_is_refused() {
+    use sp_pdf::jpeg::JpegImage;
+    assert!(JpegImage::parse(&jpeg_with_components(4), None).is_ok());
+    assert!(JpegImage::parse(&jpeg_with_components(5), None).is_err());
+}
+
+// ---- tiling patterns ----------------------------------------------------------------
+
+fn stream(dict: &str, body: &str) -> String {
+    format!(
+        "<< {dict} /Length {} >>stream\n{body}\nendstream",
+        body.len()
+    )
+}
+
+/// A one-page PDF of these objects, numbered from 1; 1 is the catalog.
+fn pdf(objects: &[String]) -> Vec<u8> {
+    let mut out = b"%PDF-1.4\n".to_vec();
+    let mut offsets = Vec::new();
+    for (i, o) in objects.iter().enumerate() {
+        offsets.push(out.len());
+        out.extend(format!("{} 0 obj\n{o}\nendobj\n", i + 1).into_bytes());
+    }
+    let xref = out.len();
+    out.extend(format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1).into_bytes());
+    for o in offsets {
+        out.extend(format!("{o:010} 00000 n \n").into_bytes());
+    }
+    out.extend(
+        format!(
+            "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n",
+            objects.len() + 1
+        )
+        .into_bytes(),
+    );
+    out
+}
+
+#[test]
+fn a_tiling_pattern_that_selects_itself_stops() {
+    let select = "/Pattern cs /P scn 0 0 5 5 re f";
+    let doc = sp_pdf::Document::load(pdf(&[
+        "<< /Type /Catalog /Pages 2 0 R >>".into(),
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".into(),
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R \
+         /Resources << /Pattern << /P 5 0 R >> >> >>"
+            .into(),
+        stream("", &format!("{select} 1 0 0 1 7 7 cm")),
+        stream(
+            "/Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 10 10] \
+             /XStep 10 /YStep 10 /Resources << /Pattern << /P 5 0 R >> >>",
+            select,
+        ),
+    ]))
+    .expect("loads");
+    let mut reader = doc.reader();
+    let page = reader.page(0);
+    // The page carries on past the pattern: the transform after it is read.
+    assert!(
+        page.ops
+            .iter()
+            .flatten()
+            .any(|op| matches!(op, sp_pdf::PageOp::Transform { .. }))
+    );
+}

@@ -458,6 +458,11 @@ fn cmd(s: &str) -> Tok {
     Tok::Obj(Obj::Cmd(Rc::from(s)))
 }
 
+/// How deep arrays and dictionaries may nest in a content stream. Real ones
+/// nest two or three; without a limit the recursion overflows the stack,
+/// which ends the process. Past it the content is malformed (`FormatError`).
+pub const PARSER_MAX_DEPTH: usize = 256;
+
 /// An inline image's bytes, its dictionary, and pdf.js's cache key for it.
 pub struct Parser<'a> {
     pub lexer: Lexer<'a>,
@@ -465,6 +470,8 @@ pub struct Parser<'a> {
     buf2: Tok,
     image_cache: Vec<(Vec<u8>, Rc<Stream>)>,
     image_id: u32,
+    /// Arrays and dictionaries open now ([`PARSER_MAX_DEPTH`]).
+    depth: usize,
     /// Per inline image stream (by pointer): its pdf.js cacheKey.
     pub inline_keys: Vec<(*const Stream, String)>,
 }
@@ -480,6 +487,7 @@ impl<'a> Parser<'a> {
             buf2,
             image_cache: Vec::new(),
             image_id: 0,
+            depth: 0,
             inline_keys: Vec::new(),
         })
     }
@@ -497,6 +505,19 @@ impl<'a> Parser<'a> {
     }
 
     pub fn get_obj(&mut self) -> Result<Tok, FormatError> {
+        if !(self.buf1.is_cmd("[") || self.buf1.is_cmd("<<")) {
+            return self.get_obj_inner();
+        }
+        if self.depth >= PARSER_MAX_DEPTH {
+            return Err(FormatError);
+        }
+        self.depth += 1;
+        let got = self.get_obj_inner();
+        self.depth -= 1;
+        got
+    }
+
+    fn get_obj_inner(&mut self) -> Result<Tok, FormatError> {
         let buf1 = self.buf1.clone();
         self.shift()?;
         if let Tok::Obj(Obj::Cmd(c)) = &buf1 {

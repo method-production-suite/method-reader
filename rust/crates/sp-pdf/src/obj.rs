@@ -315,12 +315,7 @@ fn convert_dict(d: &hayro_syntax::object::Dict<'_>, depth: usize, id: Option<Ref
     // and it sorts by name, where pdf.js keeps the file's order.
     let mut keys: Vec<Vec<u8>> = d.keys().map(|k| k.as_ref().to_vec()).collect();
     let order = key_order(d.data());
-    keys.sort_by_key(|k| {
-        (
-            order.iter().position(|o| o == k).unwrap_or(usize::MAX),
-            k.clone(),
-        )
-    });
+    keys.sort_by_key(|k| (order.get(k).copied().unwrap_or(usize::MAX), k.clone()));
     for k in keys {
         if let Some(v) = d.get_raw::<Object<'_>>(&k) {
             out.entries
@@ -330,10 +325,10 @@ fn convert_dict(d: &hayro_syntax::object::Dict<'_>, depth: usize, id: Option<Ref
     out
 }
 
-/// The order a dictionary's keys appear in its bytes, first occurrence
-/// first. Values are skipped one object at a time (a reference is three
+/// Where each of a dictionary's keys first appears in its bytes: 0 for the
+/// first key, and so on. Values are skipped one object at a time (a reference is three
 /// tokens), so a name used as a value is never taken for a key.
-fn key_order(data: &[u8]) -> Vec<Vec<u8>> {
+fn key_order(data: &[u8]) -> HashMap<Vec<u8>, usize> {
     use crate::lexer::{Lexer, Tok};
     let mut toks: Vec<Obj> = Vec::new();
     let mut lexer = Lexer::new(data, false);
@@ -398,7 +393,7 @@ fn key_order(data: &[u8]) -> Vec<Vec<u8>> {
         }
         i + 1
     }
-    let mut out: Vec<Vec<u8>> = Vec::new();
+    let mut out: HashMap<Vec<u8>, usize> = HashMap::new();
     while let Some(t) = toks.get(i) {
         if is_cmd(t, ">>") {
             break;
@@ -406,9 +401,8 @@ fn key_order(data: &[u8]) -> Vec<Vec<u8>> {
         match t {
             Obj::Name(n) => {
                 let k: Vec<u8> = n.chars().map(|c| c as u32 as u8).collect();
-                if !out.contains(&k) {
-                    out.push(k);
-                }
+                let next = out.len();
+                out.entry(k).or_insert(next);
                 i = skip_value(&toks, i + 1);
             }
             _ => i += 1,

@@ -830,6 +830,13 @@ impl<'x, 'p> OpListBuilder<'x, 'p> {
                 // it for the ids, fonts and images it registers, and drop
                 // the operators.
                 let Some(s) = stream else { return };
+                // A pattern may select itself, or another that selects it:
+                // the same two stops a form has (`build_form`).
+                if dict.obj_id.is_some_and(|id| seen.contains(&id)) || seen.len() > 64 {
+                    return;
+                }
+                let mut seen2 = seen.clone();
+                seen2.extend(dict.obj_id);
                 let Some(bytes) = xref.stream_bytes(&s) else {
                     return;
                 };
@@ -841,7 +848,7 @@ impl<'x, 'p> OpListBuilder<'x, 'p> {
                     cur_y: 0.0,
                     fill_pattern: false,
                 };
-                self.run(&bytes, &res, st, seen);
+                self.run(&bytes, &res, st, &seen2);
                 self.ops = saved;
             }
             Some(2.0) => {

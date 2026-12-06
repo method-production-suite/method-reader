@@ -878,6 +878,11 @@ impl JpegImage {
                     }
                     let count = *data.get(offset).ok_or(JpegError)?;
                     offset += 1;
+                    // Each component gets a buffer of its own, and no color
+                    // space a picture can be shown in has more than four.
+                    if count > 4 {
+                        return Err(JpegError);
+                    }
                     let (mut max_h, mut max_v) = (0, 0);
                     for _ in 0..count {
                         let id = *data.get(offset).ok_or(JpegError)?;
