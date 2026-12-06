@@ -606,6 +606,20 @@ fn raw(xref: &XRef<'_>, s: &Stream) -> Result<Raw, ImageError> {
         }
         Some("JPXDecode" | "JPX") => Ok(Raw::Jpx(pre(n - 1)?)),
         Some("JBIG2Decode" | "CCITTFaxDecode" | "CCF") => {
+            // hayro runs the whole chain here, so a picture filter before
+            // the last would be decoded past its own limits.
+            let picture = [
+                "DCTDecode",
+                "DCT",
+                "JPXDecode",
+                "JPX",
+                "JBIG2Decode",
+                "CCITTFaxDecode",
+                "CCF",
+            ];
+            if names[..n - 1].iter().any(|f| picture.contains(&f.as_str())) {
+                return Err(ImageError);
+            }
             let hs = hayro_stream(xref, s).ok_or(ImageError)?;
             let params = hayro_syntax::object::stream::ImageDecodeParams {
                 is_indexed: true,

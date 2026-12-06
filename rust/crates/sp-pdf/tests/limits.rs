@@ -430,3 +430,34 @@ fn a_jpeg_2000_picture_has_a_limit_on_its_tiles() {
     assert!(jpx_decodes(&tiled(1000, 1000, 64)));
     assert!(!jpx_decodes(&tiled(1000, 1000, 1)));
 }
+
+#[test]
+fn only_a_picture_is_read_through_a_picture_filter() {
+    // Any stream may name a picture filter (the page's content, a font), and
+    // none of the limits on pictures would be asked.
+    use sp_pdf::obj::{Obj, Ref, XRef};
+    let picture = codestream(64, 48);
+    let object = |filter: &str, body: &[u8]| {
+        [
+            format!("<< /Filter {filter} /Length {} >>stream\n", body.len()).as_bytes(),
+            body,
+            b"\nendstream",
+        ]
+        .concat()
+    };
+    let file = pdf(&[
+        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>".to_vec(),
+        object("/ASCIIHexDecode", b"41>"),
+        object("/JPXDecode", &picture),
+    ]);
+    let file = hayro_syntax::Pdf::new(file).expect("loads");
+    let xref = XRef::new(&file);
+    let bytes = |num| match xref.fetch(Ref { num, generation: 0 }) {
+        Obj::Stream(s) => xref.stream_bytes(&s),
+        _ => panic!("{num} is a stream"),
+    };
+    assert_eq!(bytes(4).as_deref(), Some(&b"A"[..]));
+    assert_eq!(bytes(5), None);
+}

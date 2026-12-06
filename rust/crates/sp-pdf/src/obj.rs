@@ -298,7 +298,9 @@ impl<'p> XRef<'p> {
                     .pdf
                     .xref()
                     .get::<hayro_syntax::object::Stream<'_>>(r.id()?)?;
-                st.decoded().ok().map(|c| c.into_owned())
+                // Not `decoded()`: it would run a picture's decoder on any
+                // stream that names one, past the limits images.rs sets.
+                st.decoded_data().ok().map(|c| c.into_owned())
             }
             StreamSource::Inline(_) => None,
         }
