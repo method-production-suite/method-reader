@@ -460,3 +460,108 @@ fn whats_new_from_the_menu_opens_the_release_notes() {
             .is_none()
     );
 }
+
+// ------------------------------- Windows and Linux: the new-version notice
+
+const AVAILABLE: &str = "Method Reader 99.0.0 is available";
+
+fn announcing(prepared: &Arc<std::sync::atomic::AtomicUsize>) -> FakeUpdater {
+    FakeUpdater {
+        ready: false,
+        announces: true,
+        found: newer(),
+        prepared: prepared.clone(),
+        ..FakeUpdater::default()
+    }
+}
+
+#[test]
+fn on_windows_and_linux_a_newer_version_is_announced_with_a_link_to_our_website() {
+    for platform in [Platform::Linux, Platform::Windows] {
+        let w = world();
+        let prepared = Arc::default();
+        let mut h = harness(&w, platform);
+        let app = h.state_mut();
+        app.host.updater = Arc::new(announcing(&prepared));
+        let now = app.now();
+        app.update.start_schedule(now);
+        w.fakes.clock.advance(FIRST_CHECK_AFTER_MS - 1.0);
+        steps(&mut h);
+        assert_eq!(stamp(&h), None, "the same two minutes as on a Mac");
+        w.fakes.clock.advance(1.0);
+        steps(&mut h);
+        h.get_by_role_and_label(Role::Button, AVAILABLE).click();
+        steps(&mut h);
+        assert_eq!(
+            w.fakes.opener.opened.lock().unwrap().as_slice(),
+            [sp_app::model::help::WEBSITE]
+        );
+        assert_eq!(prepared.load(Ordering::SeqCst), 0, "nothing is downloaded");
+        h.get_by_role_and_label(Role::Button, AVAILABLE);
+    }
+}
+
+#[test]
+fn on_windows_and_linux_the_update_sheet_checks_and_offers_the_download() {
+    let w = world();
+    let prepared = Arc::default();
+    let mut h = harness(&w, Platform::Windows);
+    h.state_mut().host.updater = Arc::new(announcing(&prepared));
+    help::choose(h.state_mut(), HelpItem::CheckForUpdates);
+    steps(&mut h);
+    assert!(!has(&h, u::NOT_HERE));
+    h.get_by_role_and_label(Role::CheckBox, u::AUTO_LABEL);
+    h.get_by_role_and_label(Role::Status, "Method Reader 99.0.0 is available.");
+    h.get_by_role_and_label(Role::Button, u::DOWNLOAD_BUTTON)
+        .click();
+    steps(&mut h);
+    assert_eq!(
+        w.fakes.opener.opened.lock().unwrap().as_slice(),
+        [sp_app::model::help::WEBSITE]
+    );
+}
+
+#[test]
+fn on_windows_and_linux_the_switch_off_means_no_check_and_no_notice() {
+    let w = world();
+    let prepared = Arc::default();
+    // Off before launch, with a version an earlier check found.
+    let mut host = w.fakes.host(Platform::Linux);
+    u::set_automatic(host.storage.as_mut(), false);
+    u::remember_found(host.storage.as_mut(), "99.0.0");
+    host.updater = Arc::new(announcing(&prepared));
+    let mut app = App::new(w.engine.clone(), Mode::Inline, host);
+    assert_eq!(app.update.phase(), None);
+    let now = app.now();
+    app.update.start_schedule(now);
+    let mut h = egui_kittest::Harness::builder()
+        .with_size([1280.0, 800.0])
+        .build_ui_state(|ui, app: &mut App| app.frame(ui), app);
+    w.fakes.clock.advance(FIRST_CHECK_AFTER_MS + CHECK_EVERY_MS);
+    steps(&mut h);
+    assert_eq!(stamp(&h), None);
+    assert!(h.query_by_label(AVAILABLE).is_none());
+    // Turned on from the Help menu it checks; turned off, the notice goes.
+    help::choose(h.state_mut(), HelpItem::AutomaticUpdates);
+    steps(&mut h);
+    h.get_by_role_and_label(Role::Button, AVAILABLE);
+    help::choose(h.state_mut(), HelpItem::AutomaticUpdates);
+    steps(&mut h);
+    assert!(h.query_by_label(AVAILABLE).is_none());
+}
+
+#[test]
+fn on_windows_and_linux_a_version_found_before_is_announced_at_launch() {
+    let w = world();
+    let prepared = Arc::default();
+    let mut host = w.fakes.host(Platform::Linux);
+    u::remember_found(host.storage.as_mut(), "99.0.0");
+    host.updater = Arc::new(announcing(&prepared));
+    let app = App::new(w.engine.clone(), Mode::Inline, host);
+    assert_eq!(
+        app.update.phase(),
+        Some(&u::Phase::Announced {
+            version: "99.0.0".into()
+        })
+    );
+}

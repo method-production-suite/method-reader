@@ -363,8 +363,7 @@ of the same name does:
   switch says. The sample keeps to its own folder, `Sample`, in the app-data
   folder beside the window's storage, never in the library.
 - `--check-for-updates` checks for updates, as Help > Check for Updates…
-  does. Where the app does not update itself (Windows and Linux), it gives
-  the same answer that menu item gives.
+  does.
 
 Any other argument is ignored, as before. `--version` and `--smoke` still
 run without a window.

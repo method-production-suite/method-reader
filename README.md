@@ -211,8 +211,8 @@ warns that the publisher is unknown before it opens. On that screen choose
 **Sending to a reader is only proven on a Mac.** On Windows and Linux,
 converting is well tested and sending to a device has never been tried on
 real hardware; a tolino cannot be detected on Windows at all, because Windows
-gives a drive no name to recognise it by. On Windows and Linux the window does
-not update itself: download each new version by hand.
+gives a drive no name to recognise it by. On Windows and Linux the window
+tells you when a new version is out, and you download it yourself.
 
 There is also a command-line converter for macOS, Linux and Windows:
 [for developers](docs/developers.md#install-the-command-line-converter).
@@ -253,18 +253,19 @@ Scripts are confidential. Method Reader is built accordingly.
   crashes.
 
 Method Reader uses no network except checking for updates, which you can
-turn off. On a Mac, two minutes after the window opens and every six hours
+turn off. Two minutes after the window opens and every six hours
 after that, it fetches one small file, `latest.json`, from Method Reader's
 releases on GitHub. The request carries the app's name and version
 (`method-reader-update/` and the version number) and nothing else: no
 account, no identifier, nothing about your scripts. GitHub sees your
-internet address, as any website's host does. When a newer version is
-there, the window downloads it, checks its signature, and says **Update
-ready, restart to update**; nothing is replaced until you restart. To turn
+internet address, as any website's host does. On a Mac, when a newer version
+is there, the window downloads it, checks its signature, and says **Update
+ready, restart to update**; nothing is replaced until you restart. On
+Windows and Linux it downloads nothing: it says **Method Reader X is
+available**, and clicking that opens methodreader.com. To turn
 the checks off, uncheck **Help > Check for Updates Automatically**;
 **Help > Check for Updates…** still checks once when you ask. If you said no
-to the old once-a-day question, they stay off. On Windows and Linux the
-window neither checks nor updates itself.
+to the old once-a-day question, they stay off.
 
 Otherwise it reaches the network only when you ask it to:
 

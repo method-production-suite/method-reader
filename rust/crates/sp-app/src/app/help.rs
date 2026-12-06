@@ -83,13 +83,13 @@ pub fn choose(app: &mut App, item: HelpItem) {
         }
         HelpItem::CheckForUpdates => {
             open(app, Sheet::Updates);
-            if app.update.usable(&app.host) {
+            if app.update.checks(&app.host) {
                 app.update.drawn.drew_offer = true;
                 app.update.check(&mut app.host, true);
             }
         }
         HelpItem::AutomaticUpdates => {
-            if app.update.usable(&app.host) {
+            if app.update.checks(&app.host) {
                 let on = !app.update.automatic(&app.host);
                 app.update.set_automatic(&mut app.host, on);
             }
@@ -156,7 +156,7 @@ pub fn menu(app: &mut App, ui: &mut Ui, t: &Tokens) {
     ui.painter()
         .galley_with_override_text_color(rect.min, galley, ink);
     widgets::focus_ring(ui, t, &button, 3.0);
-    let usable = app.update.usable(&app.host);
+    let checks = app.update.checks(&app.host);
     let automatic = app.update.automatic(&app.host);
     let mut chosen = None;
     egui::Popup::menu(&button)
@@ -173,8 +173,8 @@ pub fn menu(app: &mut App, ui: &mut Ui, t: &Tokens) {
                 for item in group {
                     let label = item.label();
                     let r = if item == HelpItem::AutomaticUpdates {
-                        let mut on = usable && automatic;
-                        let r = ui.add_enabled(usable, egui::Checkbox::new(&mut on, &label));
+                        let mut on = checks && automatic;
+                        let r = ui.add_enabled(checks, egui::Checkbox::new(&mut on, &label));
                         ui.ctx().accesskit_node_builder(r.id, |n| {
                             n.set_role(accesskit::Role::MenuItemCheckBox);
                         });
