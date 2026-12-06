@@ -72,7 +72,7 @@ while [ $# -gt 0 ]; do
   shift
 done
 printf 'PK\003\004' > "$out"
-case "$input" in *jpx*) extra=',"imageCount":1';; *) extra='';; esac
+case "$input" in *jpx*) extra=',"warnings":["left out"]';; *) extra='';; esac
 printf '{"ok":true,"epubPath":"%s","pages":3%s}\n' "$out" "$extra"
 "#,
     );

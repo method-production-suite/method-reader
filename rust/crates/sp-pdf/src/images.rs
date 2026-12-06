@@ -1,18 +1,15 @@
 //! Image pixels, as pdf.js hands them to the engine.
 //!
-//! Ported from pdf.js `src/core/image.js` (`PDFImage`), `colorspace.js`,
-//! `image_resizer.js` and `jpx.js` (Mozilla Foundation, Apache License 2.0),
-//! under the engine's settings: no OffscreenCanvas, no ImageDecoder, no ICC
+//! Ported from pdf.js `src/core/image.js` (`PDFImage`) and `colorspace.js`
+//! (Mozilla Foundation, Apache License 2.0), under the engine's settings: no OffscreenCanvas, no ImageDecoder, no ICC
 //! (an ICCBased space falls back to its /Alternate or its component count).
 //! The result is pdf.js's `{ width, height, kind, data }`: kind 1 is packed
 //! 1-bit gray, 2 is RGB, 3 is RGBA, and the data is exactly the bytes pdf.js
 //! would have put in the object store.
 //!
 //! JPEG goes through a port of pdf.js's own decoder (jpeg.rs), so its pixels
-//! match. JPEG 2000 goes through hayro-jpeg2000 in place of the OpenJPEG
-//! build pdf.js loads; lossless images decode identically, lossy ones can
-//! differ by a level where the two decoders' floating point differs. JBIG2
-//! and CCITT go through hayro-syntax.
+//! match. Pictures stored as JPEG 2000, JBIG2 or CCITT are left out, and the
+//! book says so: no decoder for them is built in (the owner, 2026-12-06).
 
 // Index loops are kept where they mirror the JavaScript line for line.
 #![allow(clippy::needless_range_loop)]
@@ -550,7 +547,6 @@ enum Raw {
         bytes: Vec<u8>,
         color_transform: Option<i64>,
     },
-    Jpx(Vec<u8>),
 }
 
 fn filter_names(xref: &XRef<'_>, dict: &Dict) -> Vec<String> {
@@ -575,16 +571,6 @@ fn filter_params(xref: &XRef<'_>, dict: &Dict, i: usize, single: bool) -> Option
     }
 }
 
-fn hayro_stream<'p>(xref: &XRef<'p>, s: &Stream) -> Option<hayro_syntax::object::Stream<'p>> {
-    match &s.source {
-        StreamSource::Indirect(r) => xref
-            .pdf()
-            .xref()
-            .get::<hayro_syntax::object::Stream<'_>>(r.id()?),
-        StreamSource::Inline(_) => None,
-    }
-}
-
 /// Decoded bytes of an image stream with its image filter split off.
 fn raw(xref: &XRef<'_>, s: &Stream) -> Result<Raw, ImageError> {
     let names = filter_names(xref, &s.dict);
@@ -604,34 +590,9 @@ fn raw(xref: &XRef<'_>, s: &Stream) -> Result<Raw, ImageError> {
                 color_transform: ct,
             })
         }
-        Some("JPXDecode" | "JPX") => Ok(Raw::Jpx(pre(n - 1)?)),
-        Some("JBIG2Decode" | "CCITTFaxDecode" | "CCF") => {
-            // hayro runs the whole chain here, so a picture filter before
-            // the last would be decoded past its own limits.
-            let picture = [
-                "DCTDecode",
-                "DCT",
-                "JPXDecode",
-                "JPX",
-                "JBIG2Decode",
-                "CCITTFaxDecode",
-                "CCF",
-            ];
-            if names[..n - 1].iter().any(|f| picture.contains(&f.as_str())) {
-                return Err(ImageError);
-            }
-            let hs = hayro_stream(xref, s).ok_or(ImageError)?;
-            let params = hayro_syntax::object::stream::ImageDecodeParams {
-                is_indexed: true,
-                bpc: Some(1),
-                num_components: Some(1),
-                target_dimension: None,
-                width: 0,
-                height: 0,
-            };
-            let r = hs.decoded_image(&params).map_err(|_| ImageError)?;
-            Ok(Raw::Bytes(r.data.into_owned()))
-        }
+        // Left out: see the module's note. Not handed to hayro-syntax, which
+        // would decode them if it were built with its picture decoders.
+        Some("JPXDecode" | "JPX" | "JBIG2Decode" | "CCITTFaxDecode" | "CCF") => Err(ImageError),
         _ => match &s.source {
             StreamSource::Indirect(_) => Ok(Raw::Bytes(xref.picture_bytes(s).ok_or(ImageError)?)),
             StreamSource::Inline(_) => Ok(Raw::Bytes(pre(n)?)),
@@ -647,201 +608,6 @@ pub fn stream_data(xref: &XRef<'_>, s: &Stream) -> Option<Vec<u8>> {
     }
 }
 
-/// `ImageResizer` under Bun: no canvas, so the "good" square is 2048.
-fn reduce_power_for_jpx(width: u32, height: u32, comps: u32) -> u32 {
-    if width == 0 || height == 0 {
-        return 0;
-    }
-    let max_area = 2f64.powi(30) / (comps as f64 * 4.0);
-    let area = width as f64 * height as f64;
-    let needs_resize = !(width <= 2048 && height <= 2048);
-    if !needs_resize {
-        if area > max_area {
-            return (area / max_area).log2().ceil() as u32;
-        }
-        return 0;
-    }
-    let max_area_canvas = 2048.0 * 2048.0;
-    let min_factor = (width as f64 / 2048.0)
-        .max(height as f64 / 2048.0)
-        .max((area / max_area.min(max_area_canvas)).sqrt());
-    min_factor.log2().ceil().max(0.0) as u32
-}
-
-/// `JpxImage.parseImageProperties`: the SIZ marker's image size and
-/// component count.
-fn jpx_properties(data: &[u8]) -> Result<(u32, u32, u32), ImageError> {
-    let mut i = 0;
-    while i + 1 < data.len() {
-        if data[i] == 0xff && data[i + 1] == 0x51 {
-            let p = i + 2 + 4;
-            let rd = |o: usize| -> Option<u32> {
-                Some(u32::from_be_bytes([
-                    *data.get(o)?,
-                    *data.get(o + 1)?,
-                    *data.get(o + 2)?,
-                    *data.get(o + 3)?,
-                ]))
-            };
-            let xsiz = rd(p).ok_or(ImageError)?;
-            let ysiz = rd(p + 4).ok_or(ImageError)?;
-            let xosiz = rd(p + 8).ok_or(ImageError)?;
-            let yosiz = rd(p + 12).ok_or(ImageError)?;
-            let c = p + 16 + 16;
-            let csiz = u16::from_be_bytes([
-                *data.get(c).ok_or(ImageError)?,
-                *data.get(c + 1).ok_or(ImageError)?,
-            ]) as u32;
-            return Ok((xsiz.wrapping_sub(xosiz), ysiz.wrapping_sub(yosiz), csiz));
-        }
-        i += 1;
-    }
-    Err(ImageError)
-}
-
-/// How many tiles, times components, a JPEG 2000 picture may have. Each takes
-/// memory of its own, and a real picture has some hundreds.
-const JPX_MAX_TILES: u64 = 1 << 16;
-
-/// At most how many channels decoding this JPEG 2000 file can make, and how
-/// many tiles times components: the most any codestream header, palette or
-/// channel map in it declares. The decoder does not say before it decodes.
-/// Everything in the file that looks like one of the three counts, so a
-/// second one cannot hide the one that is read; a chance match needs four
-/// bytes to agree.
-fn jpx_channels_and_tiles(data: &[u8]) -> (u64, u64) {
-    let be = |at: usize, n: usize| -> u64 {
-        (at..at + n).fold(0, |v, i| {
-            (v << 8) | u64::from(data.get(i).copied().unwrap_or(0))
-        })
-    };
-    let (mut most, mut tiles) = (1, 1);
-    for (i, b) in data.windows(4).enumerate() {
-        let channels = match b {
-            // SOC then SIZ, as every codestream starts. Xsiz, Ysiz at 8;
-            // XTsiz, YTsiz at 24; XTOsiz, YTOsiz at 32; Csiz at 40.
-            [0xff, 0x4f, 0xff, 0x51] => {
-                let across = |o: usize| {
-                    (be(i + 8 + o, 4).saturating_sub(be(i + 32 + o, 4)))
-                        .div_ceil(be(i + 24 + o, 4).max(1))
-                };
-                let components = be(i + 40, 2);
-                tiles = tiles.max(
-                    across(0)
-                        .saturating_mul(across(4))
-                        .saturating_mul(components),
-                );
-                components
-            }
-            // The columns come after the rows (two bytes), and both after
-            // the box's length again, in eight bytes, when that is 1.
-            b"pclr" if i >= 4 && be(i - 4, 4) == 1 => be(i + 14, 1),
-            b"pclr" => be(i + 6, 1),
-            // Four bytes an entry; a length of 0 or 1 is said elsewhere, so
-            // take the most the file could hold.
-            b"cmap" if i >= 4 => match be(i - 4, 4) {
-                0 | 1 => data.len() as u64 / 4,
-                len => len.min(data.len() as u64).saturating_sub(8) / 4,
-            },
-            _ => continue,
-        };
-        most = most.max(channels);
-    }
-    (most, tiles)
-}
-
-/// What OpenJPEG's pdf.js glue returns: 8-bit samples, interleaved, laid
-/// out for `numComponents` (0 meaning RGBA).
-fn decode_jpx(
-    data: &[u8],
-    num_components: usize,
-    indexed: bool,
-    reduce_power: u32,
-    width: u32,
-    height: u32,
-) -> Result<Vec<u8>, ImageError> {
-    let settings = hayro_jpeg2000::DecodeSettings {
-        resolve_palette_indices: !indexed,
-        strict: false,
-        target_resolution: if reduce_power > 0 {
-            Some((
-                (width >> reduce_power).max(1),
-                (height >> reduce_power).max(1),
-            ))
-        } else {
-            None
-        },
-    };
-    let image = hayro_jpeg2000::Image::new(data, &settings).map_err(|_| ImageError)?;
-    // The size this will really decode at, from the header the decoder read
-    // and after any reduction it could make: `jpx_properties` may have found
-    // another header, and a picture may have no smaller size to decode at.
-    // Every channel is a buffer of that size.
-    let pixels = u64::from(image.width()) * u64::from(image.height());
-    let (channels, tiles) = jpx_channels_and_tiles(data);
-    let samples = pixels.saturating_mul(channels.max(num_components as u64));
-    if pixels > MAX_PIXELS as u64 || samples > 2 * MAX_PIXELS as u64 || tiles > JPX_MAX_TILES {
-        return Err(ImageError);
-    }
-    let mut ctx = hayro_jpeg2000::DecoderContext::default();
-    let decoded = image.decode(&mut ctx).map_err(|_| ImageError)?;
-    let comps = decoded.components();
-    if comps.is_empty() {
-        return Err(ImageError);
-    }
-    let len = comps.iter().map(|c| c.samples().len()).min().unwrap_or(0);
-    let to8 = |c: &hayro_jpeg2000::ComponentData, i: usize| -> u8 {
-        let v = c.samples()[i];
-        let bd = c.bit_depth() as i32;
-        let v = if bd > 8 {
-            (v.round() as i64) >> (bd - 8)
-        } else if bd < 8 {
-            (v.round() as i64) << (8 - bd)
-        } else {
-            v.round() as i64
-        };
-        v.clamp(0, 255) as u8
-    };
-    let n = comps.len();
-    let mut out;
-    if num_components == 0 {
-        out = Vec::with_capacity(len * 4);
-        for i in 0..len {
-            match n {
-                1 => {
-                    let g = to8(&comps[0], i);
-                    out.extend_from_slice(&[g, g, g, 255]);
-                }
-                2 => {
-                    let g = to8(&comps[0], i);
-                    out.extend_from_slice(&[g, g, g, to8(&comps[1], i)]);
-                }
-                3 => out.extend_from_slice(&[
-                    to8(&comps[0], i),
-                    to8(&comps[1], i),
-                    to8(&comps[2], i),
-                    255,
-                ]),
-                _ => out.extend_from_slice(&[
-                    to8(&comps[0], i),
-                    to8(&comps[1], i),
-                    to8(&comps[2], i),
-                    to8(&comps[3], i),
-                ]),
-            }
-        }
-    } else {
-        out = Vec::with_capacity(len * num_components);
-        for i in 0..len {
-            for k in 0..num_components {
-                let c = &comps[k.min(n - 1)];
-                out.push(if k < n { to8(c, i) } else { 255 });
-            }
-        }
-    }
-    Ok(out)
-}
-
 /// One PDFImage: the image, or its soft mask or stencil mask.
 struct PdfImg {
     width: usize,
@@ -855,7 +621,6 @@ struct PdfImg {
     decode_addends: Vec<f64>,
     matte: Option<Vec<f64>>,
     raw: Raw,
-    jpx_rgba_premultiplied: bool,
     smask: Option<Box<PdfImg>>,
     mask: Option<Mask>,
 }
@@ -878,69 +643,20 @@ impl PdfImg {
         mask: Option<Obj>,
     ) -> Result<Self, ImageError> {
         let dict = &s.dict;
-        let names = filter_names(xref, dict);
-        let first = names.first().map(String::as_str);
-        let mut raw = raw(xref, s)?;
-        let mut image_w: Option<f64> = None;
-        let mut image_h: Option<f64> = None;
-        let mut image_bpc: Option<u32> = None;
-        let mut image_comps: Option<u32> = None;
-        let mut jpx: Option<(bool, u32)> = None; // (smaskInData, reducePower)
-        let smask_in_data = xref
-            .get(dict, "SMaskInData")
-            .num()
-            .is_some_and(|v| v >= 1.0);
-        match first {
-            Some("JPXDecode") => {
-                let bytes = match &raw {
-                    Raw::Jpx(b) => b,
-                    _ => return Err(ImageError),
-                };
-                let (w, h, c) = jpx_properties(bytes)?;
-                let rp = reduce_power_for_jpx(w, h, c);
-                let (mut w, mut h) = (w as f64, h as f64);
-                if rp > 0 {
-                    let f = 2f64.powi(rp as i32);
-                    w = (w / f).ceil();
-                    h = (h / f).ceil();
-                }
-                image_w = Some(w);
-                image_h = Some(h);
-                image_bpc = Some(8);
-                image_comps = Some(c);
-                jpx = Some((smask_in_data, rp));
-            }
-            Some("JBIG2Decode") => {
-                image_bpc = Some(1);
-                image_comps = Some(1);
-            }
-            _ => {}
-        }
+        let raw = raw(xref, s)?;
         let dw = xref.get2(dict, "W", "Width");
         let dh = xref.get2(dict, "H", "Height");
         let (mut width, mut height) = (dw.num().unwrap_or(f64::NAN), dh.num().unwrap_or(f64::NAN));
-        if let (Some(iw), Some(ih)) = (image_w, image_h)
-            && iw.fract() == 0.0
-            && iw > 0.0
-            && ih.fract() == 0.0
-            && ih > 0.0
-            && (iw != width || ih != height)
-        {
-            width = iw;
-            height = ih;
-        } else {
-            let valid_w = width > 0.0;
-            let valid_h = height > 0.0;
-            if !valid_w || !valid_h {
-                let Some((fw, fh)) = fallback else {
-                    return Err(ImageError);
-                };
-                if !valid_w {
-                    width = fw;
-                }
-                if !valid_h {
-                    height = fh;
-                }
+        let (valid_w, valid_h) = (width > 0.0, height > 0.0);
+        if !valid_w || !valid_h {
+            let Some((fw, fh)) = fallback else {
+                return Err(ImageError);
+            };
+            if !valid_w {
+                width = fw;
+            }
+            if !valid_h {
+                height = fh;
             }
         }
         // toRgb in the engine refuses a fractional size, and every buffer
@@ -953,80 +669,31 @@ impl PdfImg {
         }
         let image_mask = xref.get2(dict, "IM", "ImageMask").truthy();
         let matte = num_array(xref, &xref.get(dict, "Matte"));
-        let bpc = match image_bpc {
-            Some(b) => b,
-            None => {
-                let b = xref
-                    .get2(dict, "BPC", "BitsPerComponent")
-                    .num()
-                    .unwrap_or(0.0);
-                if b == 0.0 || b.is_nan() {
-                    if image_mask {
-                        1
-                    } else {
-                        return Err(ImageError);
-                    }
-                } else {
-                    b as u32
-                }
-            }
+        let bpc = xref
+            .get2(dict, "BPC", "BitsPerComponent")
+            .num()
+            .unwrap_or(0.0);
+        let bpc = if bpc != 0.0 && !bpc.is_nan() {
+            bpc as u32
+        } else if image_mask {
+            1
+        } else {
+            return Err(ImageError);
         };
         if bpc == 0 || bpc > 16 {
             return Err(ImageError);
         }
         let mut cs = None;
         let mut num_comps = 1;
-        let mut jpx_premul = false;
         if !image_mask {
             let raw_cs = dict
                 .get_raw("CS")
                 .or_else(|| dict.get_raw("ColorSpace"))
                 .cloned();
-            let has_cs = raw_cs.as_ref().is_some_and(|c| c.truthy());
-            if let Some((sid, _)) = jpx
-                && sid
-                && xref.get(dict, "SMaskInData").num() == Some(2.0)
-            {
-                jpx_premul = true;
-            }
-            let cs_obj = if !has_cs {
-                if jpx.is_some() {
-                    Obj::Name(Rc::from("DeviceRGBA"))
-                } else {
-                    match image_comps {
-                        Some(1) => Obj::Name(Rc::from("DeviceGray")),
-                        Some(3) => Obj::Name(Rc::from("DeviceRGB")),
-                        Some(4) => Obj::Name(Rc::from("DeviceCMYK")),
-                        _ => return Err(ImageError),
-                    }
-                }
-            } else if jpx.is_some_and(|(sid, _)| sid) {
-                Obj::Name(Rc::from("DeviceRGBA"))
-            } else {
-                raw_cs.unwrap_or(Obj::Null)
-            };
+            let cs_obj = raw_cs.filter(Obj::truthy).ok_or(ImageError)?;
             let parsed = parse_cs(xref, &cs_obj, if is_inline { Some(res) } else { None }, 0)?;
             num_comps = parsed.num_comps();
-            if let Some((_, rp)) = jpx {
-                let nc = if has_cs { num_comps } else { 0 };
-                let indexed = matches!(parsed, Cs::Indexed { .. });
-                if let Raw::Jpx(bytes) = &raw {
-                    let (w0, h0, _) = jpx_properties(bytes)?;
-                    let decoded = decode_jpx(bytes, nc, indexed, rp, w0, h0)?;
-                    raw = Raw::Bytes(decoded);
-                }
-            }
             cs = Some(parsed);
-        } else if let Raw::Jpx(bytes) = &raw {
-            let (w0, h0, _) = jpx_properties(bytes)?;
-            raw = Raw::Bytes(decode_jpx(
-                bytes,
-                0,
-                false,
-                jpx.map(|j| j.1).unwrap_or(0),
-                w0,
-                h0,
-            )?);
         }
         let decode = num_array(xref, &xref.get2(dict, "D", "Decode"));
         let mut img = PdfImg {
@@ -1041,7 +708,6 @@ impl PdfImg {
             decode_addends: Vec::new(),
             matte,
             raw,
-            jpx_rgba_premultiplied: jpx_premul,
             smask: None,
             mask: None,
         };
@@ -1158,7 +824,6 @@ impl PdfImg {
                 let (w, h) = draw.unwrap_or((self.width, self.height));
                 jpeg.get_data(w, h, force_rgb).map_err(|_| ImageError)?
             }
-            Raw::Jpx(_) => return Err(ImageError),
         };
         if length > 0 {
             b.truncate(length);
@@ -1466,10 +1131,7 @@ impl PdfImg {
         let row_bytes = (ow * self.num_comps * bpc).div_ceil(8);
         let cs_name = self.cs.as_ref().map(Cs::name).unwrap_or("");
         if self.smask.is_none() && self.mask.is_none() && cs_name == "DeviceRGBA" {
-            let mut data = self.image_bytes(oh * ow * 4, None, false)?;
-            if self.jpx_rgba_premultiplied {
-                undo_preblend(&mut data, [0.0, 0.0, 0.0]);
-            }
+            let data = self.image_bytes(oh * ow * 4, None, false)?;
             return Ok(PdfImage {
                 width: dw as u32,
                 height: dh as u32,

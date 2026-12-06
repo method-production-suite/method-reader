@@ -679,6 +679,13 @@ the same commit.
 Differences the port keeps on purpose, and questions for the owner. Each
 names the check it affects.
 
+- **Pictures in three formats are left out (sp-pdf, 2026-12-06).** The owner's
+  decision: JPEG 2000, JBIG2 and CCITT pictures are no longer read, and the
+  book says so. Only jpx.pdf holds one, so only its frozen parity rows were
+  accepted again. rust/oracle/jpx keeps the TypeScript's picture:
+  sp-pdf/tests/facts.rs compares the rest of its pages.json, and jpx.rs its
+  lines.
+
 - **sp-engine's CLI parity (2026-10-11).** `sp-engine/tests/parity_cli.rs`
   runs `bun src/cli.ts <verb> ... --json` and the crate's handler for the
   same verb on the same files, and requires the same line byte for byte and

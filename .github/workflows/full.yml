@@ -192,7 +192,7 @@ jobs:
           restore-keys: cli-
       - run: cargo build --release --locked -p sp-cli --bin method-reader --bin screepub
       # The three fixtures whose books carry figures (registry #19a): images.pdf
-      # keeps two pictures, jpx.pdf one JPEG 2000 picture, torture.pdf the
+      # keeps two pictures, jpx.pdf leaves its one out, torture.pdf the
       # four the device pass looks at. A scratch library and settings folder,
       # so nothing is written beside the committed fixtures.
       - name: The release CLI converts the committed fixtures
@@ -214,7 +214,7 @@ jobs:
           "$B" ../tests/fixtures/images.pdf --no-fountain -o "$W/images.epub" --json | tee "$W/images.json"
           grep -q '"imageCount":2' "$W/images.json"
           "$B" ../tests/fixtures/jpx.pdf --no-fountain -o "$W/jpx.epub" --json | tee "$W/jpx.json"
-          grep -q '"imageCount":1' "$W/jpx.json"
+          grep -q 'so it was left out' "$W/jpx.json"
           "$B" ../tests/fixtures/torture.pdf --no-fountain -o "$W/torture.epub" --json | tee "$W/torture.json"
           grep -q '"imageCount":4' "$W/torture.json"
       - name: epubcheck the books
