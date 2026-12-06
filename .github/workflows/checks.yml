@@ -46,6 +46,8 @@ jobs:
       - name: Install cargo-deny
         run: command -v cargo-deny >/dev/null || cargo install cargo-deny --version 0.20.2 --locked
       - run: cargo deny check
+      # The copies in rust/vendor: see vendor/advisories/Cargo.toml.
+      - run: cargo deny --manifest-path vendor/advisories/Cargo.toml --config deny.toml check advisories
 
   # The 14-day supply-chain cooldown (scripts/check-crate-ages.py, the suite's
   # shared copy): a crates.io package this change adds or bumps must be at

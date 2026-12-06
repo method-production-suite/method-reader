@@ -326,7 +326,7 @@ impl<'p> XRef<'p> {
     /// Whether a limit has left part of the document unread, so what was
     /// read may be wrong.
     pub fn limit_hit(&self) -> bool {
-        self.limit_hit.get()
+        self.limit_hit.get() || hayro_syntax::limits::hit()
     }
 
     pub fn pdf(&self) -> &'p hayro_syntax::Pdf {

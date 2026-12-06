@@ -80,3 +80,40 @@ fn cargo_deny_runs_on_every_change_and_in_the_weekly_build() {
         );
     }
 }
+
+#[test]
+fn a_vendored_crate_s_advisories_are_watched_at_its_own_version() {
+    // cargo deny says nothing of a copied crate, so vendor/advisories names the
+    // published one, and CI checks that too.
+    let vendor = root().join("rust/vendor");
+    let read = |p: std::path::PathBuf| std::fs::read_to_string(&p).expect("reads");
+    let watched = read(vendor.join("advisories/Cargo.lock"));
+    let mut copies = 0;
+    for entry in std::fs::read_dir(&vendor).unwrap() {
+        let dir = entry.unwrap().path();
+        let name = dir.file_name().unwrap().to_string_lossy().into_owned();
+        if name == "advisories" {
+            continue;
+        }
+        let manifest = read(dir.join("Cargo.toml"));
+        let version = manifest
+            .lines()
+            .find_map(|l| l.strip_prefix("version = "))
+            .expect("a version");
+        assert!(
+            watched.contains(&format!("name = \"{name}\"\nversion = {version}\n")),
+            "{name} {version} is not in vendor/advisories"
+        );
+        copies += 1;
+    }
+    assert_eq!(copies, 1);
+    for file in ["checks.yml", "full.yml"] {
+        let text = read(root().join(".github/workflows").join(file));
+        assert!(
+            text.contains(
+                "--manifest-path vendor/advisories/Cargo.toml --config deny.toml check advisories"
+            ),
+            "{file}"
+        );
+    }
+}

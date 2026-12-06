@@ -655,3 +655,278 @@ fn reading_stops_when_its_time_is_up() {
     assert_eq!(read(sp_pdf::obj::READ_TIME), (1, false));
     assert_eq!(read(std::time::Duration::ZERO), (0, true));
 }
+
+// ---- what streams decode to ---------------------------------------------------------
+
+/// `data` then `pad` spaces, run-length encoded: a byte of it for 64 of pad.
+fn run_length(data: &[u8], pad: usize) -> Vec<u8> {
+    let mut out = Vec::new();
+    for chunk in data.chunks(128) {
+        out.push(u8::try_from(chunk.len() - 1).unwrap());
+        out.extend(chunk);
+    }
+    out.extend([129, b' '].repeat(pad.div_ceil(128)));
+    out.push(128);
+    out
+}
+
+fn flate(data: &[u8], pad: usize) -> Vec<u8> {
+    let data = [data, &b" ".repeat(pad)].concat();
+    miniz_oxide::deflate::compress_to_vec_zlib(&data, 1)
+}
+
+/// LZW: every code a byte, then spaces as ever longer runs of them.
+fn lzw(data: &[u8], pad: usize) -> Vec<u8> {
+    let (mut out, mut held, mut bits) = (Vec::new(), 0u32, 0);
+    let mut size = 258;
+    let mut emit = |code: u32, size: usize| {
+        let width = match size + 1 {
+            2048.. => 12,
+            1024.. => 11,
+            512.. => 10,
+            _ => 9,
+        };
+        held = (held << width) | code;
+        bits += width;
+        while bits >= 8 {
+            bits -= 8;
+            out.push((held >> bits) as u8);
+            held &= (1 << bits) - 1;
+        }
+    };
+    emit(256, size);
+    for (i, &b) in data.iter().enumerate() {
+        emit(u32::from(b), size);
+        size += usize::from(i > 0);
+    }
+    let mut left = pad;
+    while left > 0 {
+        emit(256, size);
+        size = 258;
+        emit(u32::from(b' '), size);
+        let mut run = 1;
+        left = left.saturating_sub(1);
+        while left > 0 && size < 4000 {
+            emit(size as u32, size);
+            size += 1;
+            run += 1;
+            left = left.saturating_sub(run);
+        }
+    }
+    emit(257, size);
+    emit(0, 4000);
+    out
+}
+
+/// ASCII85: four bytes as five letters, then zeros as a `z` for four.
+fn ascii85(data: &[u8], pad: usize) -> Vec<u8> {
+    let mut out = Vec::new();
+    for chunk in data.chunks(4) {
+        let mut four = [b' '; 4];
+        four[..chunk.len()].copy_from_slice(chunk);
+        let n = u32::from_be_bytes(four);
+        out.extend((0..5).rev().map(|i| b'!' + (n / 85u32.pow(i) % 85) as u8));
+    }
+    out.extend(b"z".repeat(pad.div_ceil(4)));
+    out.extend(b"~>");
+    out
+}
+
+type Encode = fn(&[u8], usize) -> Vec<u8>;
+const ENCODED: [(&str, Encode); 4] = [
+    ("RunLengthDecode", run_length),
+    ("FlateDecode", flate),
+    ("LZWDecode", lzw),
+    ("ASCII85Decode", ascii85),
+];
+
+fn bytes_stream(dict: &str, body: &[u8]) -> Vec<u8> {
+    [
+        format!("<< {dict} /Length {} >>stream\n", body.len()).as_bytes(),
+        body,
+        b"\nendstream",
+    ]
+    .concat()
+}
+
+/// A one-page PDF whose content stream (object 6) is in an object stream's
+/// company: the page (3), its font (5) and its tree (2) are inside object
+/// stream 4, padded to `pad`; the cross-reference stream (7) is padded to
+/// `xref_pad` and lists `extra` objects more.
+fn object_stream_pdf(
+    (filter, encode): (&str, Encode),
+    pad: usize,
+    xref_pad: usize,
+    extra: usize,
+) -> Vec<u8> {
+    let inside = [
+        (2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_string()),
+        (
+            3,
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 6 0 R \
+             /Resources << /Font << /F 5 0 R >> >> >>"
+                .into(),
+        ),
+        (
+            5,
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>".into(),
+        ),
+    ];
+    let (mut head, mut body) = (String::new(), String::new());
+    for (n, o) in &inside {
+        head += &format!("{n} {} ", body.len());
+        body += &format!("{o} ");
+    }
+    let dict = format!("/Type /ObjStm /N 3 /First {} /Filter /{filter}", head.len());
+    let objects = [
+        (1, b"<< /Type /Catalog /Pages 2 0 R >>".to_vec()),
+        (
+            4,
+            bytes_stream(&dict, &encode(format!("{head}{body}").as_bytes(), pad)),
+        ),
+        (
+            6,
+            stream("", "BT /F 12 Tf 72 700 Td (Hello) Tj ET").into_bytes(),
+        ),
+    ];
+    let mut out = b"%PDF-1.5\n".to_vec();
+    let mut rows = [[0u8; 7]; 8];
+    for (n, o) in &objects {
+        rows[*n][0] = 1;
+        rows[*n][1..5].copy_from_slice(&u32::try_from(out.len()).unwrap().to_be_bytes());
+        out.extend(format!("{n} 0 obj\n").into_bytes());
+        out.extend(o);
+        out.extend(b"\nendobj\n");
+    }
+    for (i, (n, _)) in inside.iter().enumerate() {
+        rows[*n] = [2, 0, 0, 0, 4, 0, u8::try_from(i).unwrap()];
+    }
+    let at = out.len();
+    let mut table = rows.concat();
+    for _ in 0..extra {
+        table.extend([1, 0, 0, 0, 9, 0, 0]);
+    }
+    let dict = format!(
+        "/Type /XRef /Size {} /W [1 4 2] /Root 1 0 R /Filter /{filter}",
+        8 + extra
+    );
+    out.extend(b"7 0 obj\n");
+    out.extend(bytes_stream(&dict, &encode(&table, xref_pad)));
+    out.extend(format!("\nendobj\nstartxref\n{at}\n%%EOF\n").into_bytes());
+    out
+}
+
+/// The words a document's first page reads, and whether a limit was hit.
+/// None if it does not open.
+fn opens(file: Vec<u8>) -> Option<(String, bool)> {
+    let doc = sp_pdf::Document::load(file).ok()?;
+    let mut reader = doc.reader();
+    let page = reader.page(0);
+    let words = page.items.iter().map(|i| i.str.as_str()).collect();
+    Some((words, reader.limit_hit()))
+}
+
+#[test]
+fn an_object_stream_has_a_limit() {
+    use hayro_syntax::limits::MAX_OWN_STREAM;
+    for how in ENCODED {
+        let hello = Some(("Hello".to_string(), false));
+        assert_eq!(opens(object_stream_pdf(how, 0, 0, 0)), hello, "{}", how.0);
+        assert_eq!(
+            opens(object_stream_pdf(how, 1 << 20, 0, 0)),
+            hello,
+            "{}",
+            how.0
+        );
+        // Its objects are the page tree, so without them there is no document.
+        let past = object_stream_pdf(how, MAX_OWN_STREAM + 1, 0, 0);
+        assert!(past.len() < MAX_OWN_STREAM / 3, "{}", past.len());
+        assert_eq!(opens(past), None, "{}", how.0);
+        assert!(hayro_syntax::limits::hit(), "{}", how.0);
+    }
+}
+
+#[test]
+fn a_cross_reference_stream_has_a_limit() {
+    use hayro_syntax::limits::MAX_OWN_STREAM;
+    for how in ENCODED {
+        // Past it the file is searched for its objects, which finds them.
+        let past = object_stream_pdf(how, 0, MAX_OWN_STREAM + 1, 0);
+        assert_eq!(opens(past), Some(("Hello".into(), true)), "{}", how.0);
+    }
+}
+
+#[test]
+fn a_cross_reference_stream_lists_only_so_many_objects() {
+    use hayro_syntax::limits::MAX_OBJECTS;
+    let how = ENCODED[1];
+    let hello = |hit| Some(("Hello".to_string(), hit));
+    assert_eq!(opens(object_stream_pdf(how, 0, 0, 1000)), hello(false));
+    assert_eq!(
+        opens(object_stream_pdf(how, 0, 0, MAX_OBJECTS + 1)),
+        hello(true)
+    );
+}
+
+#[test]
+fn a_document_s_object_streams_have_a_limit_between_them() {
+    use hayro_syntax::limits::{MAX_OWN, MAX_OWN_STREAM};
+    // The same catalog listed for the search for objects to come upon, with
+    // enough object streams before it to pass the limit in all.
+    let full = bytes_stream(
+        "/Type /ObjStm /N 0 /First 0 /Filter /RunLengthDecode",
+        &run_length(b"", MAX_OWN_STREAM - (1 << 20)),
+    );
+    let file = |n: usize| {
+        let mut out = b"%PDF-1.5\n".to_vec();
+        for i in 0..n {
+            out.extend(format!("{} 0 obj\n", 100 + i).into_bytes());
+            out.extend(&full);
+            out.extend(b"\nendobj\n");
+        }
+        // No cross-reference table, so it is searched.
+        out.extend(b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+        out.extend(b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n");
+        out.extend(b"3 0 obj\n<< /Type /Page /Parent 2 0 R >>\nendobj\n");
+        out.extend(b"trailer\n<< /Root 1 0 R >>\n");
+        out
+    };
+    let hit = |n| opens(file(n)).expect("opens").1;
+    assert!(!hit(1));
+    assert!(hit(MAX_OWN / MAX_OWN_STREAM + 2));
+}
+
+#[test]
+fn one_stream_has_a_limit() {
+    use hayro_syntax::limits::MAX_STREAM;
+    let page = |pad: usize| {
+        let mut objects: Vec<Vec<u8>> = one_page(
+            "/Contents 4 0 R /Resources << /Font << /F << /Type /Font /Subtype /Type1 \
+             /BaseFont /Courier >> >> >>",
+        )
+        .into_iter()
+        .map(String::into_bytes)
+        .collect();
+        let text = run_length(b"BT /F 12 Tf 72 700 Td (Hello) Tj ET", pad);
+        objects.push(bytes_stream("/Filter /RunLengthDecode", &text));
+        pdf(&objects)
+    };
+    assert_eq!(opens(page(1 << 20)), Some(("Hello".into(), false)));
+    assert_eq!(opens(page(MAX_STREAM + 1)), Some((String::new(), true)));
+}
+
+#[test]
+fn a_predictor_s_row_is_no_longer_than_its_data() {
+    // Finishing is the test: a row of two thousand million bytes, for five.
+    let columns = "/DecodeParms << /Predictor 15 /Columns 2000000000 >>";
+    let body = flate(b"\x00BT E", 0);
+    let mut objects: Vec<Vec<u8>> = one_page("/Contents 4 0 R")
+        .into_iter()
+        .map(String::into_bytes)
+        .collect();
+    objects.push(bytes_stream(
+        &format!("/Filter /FlateDecode {columns}"),
+        &body,
+    ));
+    assert_eq!(opens(pdf(&objects)), Some((String::new(), false)));
+}

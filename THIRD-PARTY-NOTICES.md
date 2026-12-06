@@ -146,6 +146,17 @@ Copyright Joyent, Inc. and other Node contributors.
 prints are the ones its earlier engine printed. Node's `path` is under the
 MIT license, whose text is the same as fountain-js's above.
 
+### hayro-syntax 0.9.0, changed: Apache-2.0 OR MIT
+
+Copyright (c) The Hayro Authors.
+<https://github.com/LaurenzV/hayro>
+
+This one does ship: `rust/vendor/hayro-syntax` is the published crate with
+limits added on what a PDF's streams may decode to, modelled on those in
+craft-libs' copy of it (copyright (c) 2026 ArtCraft Team and the craft-libs
+contributors, MIT OR Apache-2.0, <https://github.com/storytold/craft-libs>).
+Both licences are in that folder.
+
 ### calibre 9.11.0, ported in part: GPL-3.0
 
 Copyright Kovid Goyal and the calibre contributors.
@@ -441,7 +452,7 @@ at revision 45496d9288b063719ebeae4e0761273f7881b3d7 (the `rev =
 | hashbrown | 0.15.5 | MIT OR Apache-2.0 | app | Linux | Copyright (c) 2016 Amanieu d'Antras |
 | hashbrown | 0.16.1 | MIT OR Apache-2.0 | app | Linux, Windows | Copyright (c) 2016 Amanieu d'Antras |
 | hashbrown | 0.17.1 | MIT OR Apache-2.0 | CLI and app | all | Copyright (c) 2016 Amanieu d'Antras |
-| hayro-syntax | 0.8.0 | Apache-2.0 OR MIT | CLI and app | all | Copyright (c) The Hayro Authors |
+| hayro-syntax | 0.9.0, changed: see [above](#hayro-syntax-090-changed-apache-20-or-mit) | Apache-2.0 OR MIT | CLI and app | all | Copyright (c) The Hayro Authors |
 | hex | 0.4.3 | MIT OR Apache-2.0 | app | Linux | Copyright (c) 2013-2014 The Rust Project Developers.; Copyright (c) 2015-2020 The rust-hex Developers |
 | html-escape | 0.2.15 | MIT | app | all | Copyright (c) 2020 magiclen.org (Ron Li) |
 | html5ever | 0.40.1 | MIT OR Apache-2.0 | app | all | Copyright (c) 2014 The html5ever Project Developers |
