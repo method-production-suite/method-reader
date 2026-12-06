@@ -29,8 +29,8 @@ pub struct CMap {
     pub vertical: bool,
     pub built_in: bool,
     pub identity: bool,
-    /// Entries mapped so far, as work ([`CMAP_MAX_ENTRIES`]).
-    work: u64,
+    /// What is left to spend ([`CMAP_BUDGET`]).
+    left: u64,
     /// Past a limit: the CMap is unusable.
     over: bool,
 }
@@ -38,13 +38,15 @@ pub struct CMap {
 #[derive(Debug)]
 pub struct BuiltInUnavailable;
 
-/// Why an embedded CMap cannot be used. Either way the font is unusable,
-/// as pdf.js makes it when a CMap will not load.
+/// Why an embedded CMap cannot be used. As an encoding, the font is then
+/// unusable; as a ToUnicode map, the font goes without one. Both are what
+/// pdf.js does with a CMap that will not load.
 #[derive(Debug)]
 pub enum CMapError {
     /// A built-in CMap other than Identity-H/V (see the module note).
     BuiltInUnavailable,
-    /// Past [`CMAP_MAX_ENTRIES`] or [`CMAP_MAX_DESTINATION_BYTES`].
+    /// Past the document's [`CMAP_BUDGET`], [`CMAP_MAX_DESTINATION_BYTES`]
+    /// or [`CMAP_MAX_CODESPACE_RANGES`].
     TooLarge,
 }
 
@@ -56,11 +58,19 @@ impl From<BuiltInUnavailable> for CMapError {
 
 const MAX_MAP_RANGE: u64 = (1 << 24) - 1;
 
-/// The most entries one CMap may map, counted as work: every code a char or
-/// range line sets counts, again if it sets one already set. A real font's
-/// CMap maps tens of thousands at most; pdf.js has no limit, and past this
-/// one a hostile CMap could ask for gigabytes. Past it the CMap is unusable.
-pub const CMAP_MAX_ENTRIES: u64 = 1 << 20;
+/// What all of one document's CMaps may spend between them, in bytes of
+/// map: [`CMAP_CODE_COST`] for every code a char or range line sets (again
+/// if it sets one already set), and two for each byte of its destination.
+/// The fonts of a real script spend a few hundred thousand.
+pub const CMAP_BUDGET: u64 = 128 << 20;
+
+/// What setting one code spends, besides its destination: about what its
+/// place in the map takes.
+pub const CMAP_CODE_COST: u64 = 64;
+
+/// The most codespace ranges one CMap may declare. Every character read is
+/// looked for in all of them; a real CMap has a handful.
+pub const CMAP_MAX_CODESPACE_RANGES: usize = 1024;
 
 /// The longest destination string, in bytes, one char or range line may
 /// map to. A real one is a character or a ligature of a few; every code in
@@ -77,20 +87,28 @@ impl CMap {
             vertical: false,
             built_in,
             identity: false,
-            work: 0,
+            left: CMAP_BUDGET,
             over: false,
         }
     }
 
-    /// Count `n` more entries of work; past [`CMAP_MAX_ENTRIES`] the CMap
-    /// is over and the caller stops.
-    fn spend(&mut self, n: u64) -> Result<(), ()> {
-        self.work = self.work.saturating_add(n);
-        if self.work > CMAP_MAX_ENTRIES {
-            self.over = true;
-            return Err(());
+    /// Spend `codes` codes and `bytes` bytes of destination in all. With
+    /// too little left the CMap is over, and the caller stops.
+    fn spend(&mut self, codes: u64, bytes: u64) -> Result<(), ()> {
+        let cost = codes
+            .saturating_mul(CMAP_CODE_COST)
+            .saturating_add(bytes.saturating_mul(2));
+        match self.left.checked_sub(cost) {
+            Some(left) => {
+                self.left = left;
+                Ok(())
+            }
+            None => {
+                self.left = 0;
+                self.over = true;
+                Err(())
+            }
         }
-        Ok(())
     }
 
     /// The entries a `low..=high` line sets.
@@ -111,6 +129,10 @@ impl CMap {
     }
 
     fn add_codespace_range(&mut self, n: usize, low: u32, high: u32) {
+        if self.num_codespace_ranges >= CMAP_MAX_CODESPACE_RANGES {
+            self.over = true;
+            return;
+        }
         if (1..=4).contains(&n) {
             self.codespace_ranges[n - 1].push(low);
             self.codespace_ranges[n - 1].push(high);
@@ -122,7 +144,7 @@ impl CMap {
         if high as u64 >= low as u64 && (high - low) as u64 > MAX_MAP_RANGE {
             return Err(());
         }
-        self.spend(Self::span(low, high))?;
+        self.spend(Self::span(low, high), 0)?;
         while low <= high {
             self.map.insert(low, CVal::Int(dst));
             dst += 1;
@@ -142,7 +164,8 @@ impl CMap {
             self.over = true;
             return Err(());
         }
-        self.spend(Self::span(low, high))?;
+        let codes = Self::span(low, high);
+        self.spend(codes, codes.saturating_mul(dst.len().max(2) as u64))?;
         if dst.is_empty() {
             // charCodeAt(-1) is NaN; NaN + 1 > 0xff is false, so pdf.js
             // keeps appending fromCharCode(NaN) = "\0" to an empty string.
@@ -186,7 +209,12 @@ impl CMap {
         if high as u64 >= low as u64 && (high - low) as u64 > MAX_MAP_RANGE {
             return Err(());
         }
-        self.spend(Self::span(low, high).min(array.len() as u64))?;
+        let codes = Self::span(low, high).min(array.len() as u64);
+        let bytes = array[..codes as usize].iter().map(|o| match o {
+            Obj::Str(s) => s.len() as u64,
+            _ => 0,
+        });
+        self.spend(codes, bytes.sum())?;
         if array
             .iter()
             .any(|o| matches!(o, Obj::Str(s) if s.len() > CMAP_MAX_DESTINATION_BYTES))
@@ -221,13 +249,15 @@ impl CMap {
         if self.over {
             return;
         }
-        if let CVal::Str(d) = &dst
-            && d.len() > CMAP_MAX_DESTINATION_BYTES
-        {
+        let bytes = match &dst {
+            CVal::Str(d) => d.len(),
+            CVal::Int(_) => 0,
+        };
+        if bytes > CMAP_MAX_DESTINATION_BYTES {
             self.over = true;
             return;
         }
-        if self.spend(1).is_ok() {
+        if self.spend(1, bytes as u64).is_ok() {
             self.map.insert(src, dst);
         }
     }
@@ -444,9 +474,26 @@ fn parse_codespace_range(c: &mut CMap, l: &mut Lexer<'_>) -> Result<(), ()> {
     Err(())
 }
 
-/// `parseCMap` over an embedded stream's bytes.
+/// [`parse_cmap_within`] a whole document's budget.
 pub fn parse_cmap(data: &[u8]) -> Result<CMap, CMapError> {
+    parse_cmap_within(data, &mut { CMAP_BUDGET })
+}
+
+/// `parseCMap` over an embedded stream's bytes, spending from `left`, what
+/// the document has left of its [`CMAP_BUDGET`].
+pub fn parse_cmap_within(data: &[u8], left: &mut u64) -> Result<CMap, CMapError> {
     let mut c = CMap::new(false);
+    c.left = *left;
+    let read = parse_into(&mut c, data);
+    *left = c.left;
+    read?;
+    if c.is_identity_cmap() {
+        return Ok(create_built_in_cmap(&c.name)?);
+    }
+    Ok(c)
+}
+
+fn parse_into(c: &mut CMap, data: &[u8]) -> Result<(), CMapError> {
     let mut lexer = Lexer::new(data, false);
     let mut previous: Option<String> = None;
     let mut embedded_use_cmap: Option<String> = None;
@@ -484,11 +531,11 @@ pub fn parse_cmap(data: &[u8]) -> Result<CMap, CMapError> {
                         }
                         Ok(())
                     }
-                    "begincodespacerange" => parse_codespace_range(&mut c, &mut lexer),
-                    "beginbfchar" => parse_bf_char(&mut c, &mut lexer),
-                    "begincidchar" => parse_cid_char(&mut c, &mut lexer),
-                    "beginbfrange" => parse_bf_range(&mut c, &mut lexer),
-                    "begincidrange" => parse_cid_range(&mut c, &mut lexer),
+                    "begincodespacerange" => parse_codespace_range(c, &mut lexer),
+                    "beginbfchar" => parse_bf_char(c, &mut lexer),
+                    "begincidchar" => parse_cid_char(c, &mut lexer),
+                    "beginbfrange" => parse_bf_range(c, &mut lexer),
+                    "begincidrange" => parse_cid_range(c, &mut lexer),
                     _ => Ok(()),
                 };
                 let _ = r; // errors are warnings; the loop goes on
@@ -503,15 +550,12 @@ pub fn parse_cmap(data: &[u8]) -> Result<CMap, CMapError> {
         // branch and nowhere else).
     }
     if let Some(u) = embedded_use_cmap {
-        extend_cmap(&mut c, &u)?;
+        extend_cmap(c, &u)?;
     }
     if c.over {
         return Err(CMapError::TooLarge);
     }
-    if c.is_identity_cmap() {
-        return Ok(create_built_in_cmap(&c.name.clone())?);
-    }
-    Ok(c)
+    Ok(())
 }
 
 fn extend_cmap(c: &mut CMap, use_cmap: &str) -> Result<(), BuiltInUnavailable> {

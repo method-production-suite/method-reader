@@ -8,7 +8,7 @@
 //! indirect reference stays a reference until something asks for it with
 //! `get`, exactly as pdf.js's `Dict.get` / `Dict.getRaw` split works.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -202,6 +202,8 @@ pub fn latin1(bytes: &[u8]) -> String {
 pub struct XRef<'p> {
     pdf: &'p hayro_syntax::Pdf,
     cache: RefCell<HashMap<Ref, Obj>>,
+    /// What the document's CMaps have left to spend.
+    cmap_budget: Cell<u64>,
 }
 
 impl<'p> XRef<'p> {
@@ -209,7 +211,16 @@ impl<'p> XRef<'p> {
         Self {
             pdf,
             cache: RefCell::new(HashMap::new()),
+            cmap_budget: Cell::new(crate::cmap::CMAP_BUDGET),
         }
+    }
+
+    /// An embedded CMap, read within what the document's CMaps have left.
+    pub fn parse_cmap(&self, data: &[u8]) -> Result<crate::cmap::CMap, crate::cmap::CMapError> {
+        let mut left = self.cmap_budget.get();
+        let read = crate::cmap::parse_cmap_within(data, &mut left);
+        self.cmap_budget.set(left);
+        read
     }
 
     pub fn pdf(&self) -> &'p hayro_syntax::Pdf {

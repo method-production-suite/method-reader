@@ -948,7 +948,7 @@ fn translate_font(xref: &XRef<'_>, pre: &PreEvaluated) -> Result<Font, Failed> {
             Obj::Name(n) => cmap::create_built_in_cmap(n).map_err(|_| Failed)?,
             Obj::Stream(s) => {
                 let bytes = xref.stream_bytes(s).unwrap_or_default();
-                cmap::parse_cmap(&bytes).map_err(|_| Failed)?
+                xref.parse_cmap(&bytes).map_err(|_| Failed)?
             }
             _ => return Err(Failed),
         };
@@ -1143,7 +1143,7 @@ fn read_to_unicode(xref: &XRef<'_>, o: &Obj) -> Result<Option<ToUnicode>, Failed
         }
         Obj::Stream(s) => {
             let bytes = xref.stream_bytes(s).unwrap_or_default();
-            let cm = match cmap::parse_cmap(&bytes) {
+            let cm = match xref.parse_cmap(&bytes) {
                 Ok(c) => c,
                 Err(_) => return Ok(None),
             };

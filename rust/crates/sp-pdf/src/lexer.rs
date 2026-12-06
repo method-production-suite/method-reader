@@ -458,10 +458,14 @@ fn cmd(s: &str) -> Tok {
     Tok::Obj(Obj::Cmd(Rc::from(s)))
 }
 
-/// How deep arrays and dictionaries may nest in a content stream. Real ones
+/// How deep arrays, dictionaries and inline images may nest in a content stream. Real ones
 /// nest two or three; without a limit the recursion overflows the stack,
 /// which ends the process. Past it the content is malformed (`FormatError`).
 pub const PARSER_MAX_DEPTH: usize = 256;
+
+/// How many keys a dictionary in a content stream may have. Each is looked
+/// for among the rest as it is set; a real one has a few.
+pub const PARSER_MAX_KEYS: usize = 4096;
 
 /// An inline image's bytes, its dictionary, and pdf.js's cache key for it.
 pub struct Parser<'a> {
@@ -470,7 +474,7 @@ pub struct Parser<'a> {
     buf2: Tok,
     image_cache: Vec<(Vec<u8>, Rc<Stream>)>,
     image_id: u32,
-    /// Arrays and dictionaries open now ([`PARSER_MAX_DEPTH`]).
+    /// Arrays, dictionaries and inline images open now ([`PARSER_MAX_DEPTH`]).
     depth: usize,
     /// Per inline image stream (by pointer): its pdf.js cacheKey.
     pub inline_keys: Vec<(*const Stream, String)>,
@@ -505,7 +509,7 @@ impl<'a> Parser<'a> {
     }
 
     pub fn get_obj(&mut self) -> Result<Tok, FormatError> {
-        if !(self.buf1.is_cmd("[") || self.buf1.is_cmd("<<")) {
+        if !["[", "<<", "BI"].iter().any(|c| self.buf1.is_cmd(c)) {
             return self.get_obj_inner();
         }
         if self.depth >= PARSER_MAX_DEPTH {
@@ -553,6 +557,9 @@ impl<'a> Parser<'a> {
                         }
                         if let Tok::Obj(o) = self.get_obj()? {
                             dict.set(&key, o);
+                            if dict.entries.len() > PARSER_MAX_KEYS {
+                                return Err(FormatError);
+                            }
                         }
                     }
                     if matches!(self.buf1, Tok::Eof) {
@@ -837,6 +844,9 @@ impl<'a> Parser<'a> {
             }
             if let Tok::Obj(o) = self.get_obj()? {
                 dict.set(&key, o);
+                if dict.entries.len() > PARSER_MAX_KEYS {
+                    return Err(FormatError);
+                }
             }
         }
         let mut dict_length: isize = 0;

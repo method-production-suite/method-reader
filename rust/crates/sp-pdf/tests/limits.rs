@@ -5,7 +5,10 @@
 //! refuses a part it cannot read. Each input here is invented and built in
 //! the test, just past its limit.
 
-use sp_pdf::cmap::{CMAP_MAX_DESTINATION_BYTES, CMAP_MAX_ENTRIES, parse_cmap};
+use sp_pdf::cmap::{
+    CMAP_BUDGET, CMAP_CODE_COST, CMAP_MAX_CODESPACE_RANGES, CMAP_MAX_DESTINATION_BYTES, parse_cmap,
+    parse_cmap_within,
+};
 
 /// A ToUnicode CMap holding `body` between begincmap and endcmap.
 fn cmap(body: &str) -> Vec<u8> {
@@ -37,24 +40,87 @@ fn a_cmap_inside_the_limits_reads_as_always() {
     );
 }
 
+/// A range of `n` codes from 0, each to `<00..41>`, `bytes` bytes long.
+fn range(n: u64, bytes: usize) -> String {
+    let dst = format!("{}41", "00".repeat(bytes - 1));
+    format!(
+        "1 beginbfrange {} {} <{dst}> endbfrange",
+        hex(0),
+        hex(n - 1)
+    )
+}
+
 #[test]
-fn one_range_past_the_entry_limit_makes_the_cmap_unusable() {
-    let high = CMAP_MAX_ENTRIES; // low 0, so high + 1 entries
-    let body = format!("1 beginbfrange {} {} <0041> endbfrange", hex(0), hex(high));
+fn a_cmap_spends_its_budget_by_the_code_and_by_the_destination() {
+    for bytes in [2, 200] {
+        let budget = 10 * CMAP_CODE_COST + 10 * 2 * bytes as u64;
+        let (mut at, mut past) = (budget, budget);
+        assert!(parse_cmap_within(&cmap(&range(10, bytes)), &mut at).is_ok());
+        assert_eq!(at, 0);
+        assert!(parse_cmap_within(&cmap(&range(11, bytes)), &mut past).is_err());
+    }
+}
+
+#[test]
+fn ranges_spend_one_budget_even_over_the_same_codes() {
+    let twice = format!("{} {}", range(10, 2), range(10, 2));
+    let cost = 20 * (CMAP_CODE_COST + 4);
+    assert!(parse_cmap_within(&cmap(&twice), &mut { cost }).is_ok());
+    assert!(parse_cmap_within(&cmap(&twice), &mut { cost - 1 }).is_err());
+}
+
+#[test]
+fn many_codes_to_a_long_destination_make_the_cmap_unusable() {
+    // A kilobyte of file, over a gigabyte of map.
+    let body = range((1 << 20) - 1, CMAP_MAX_DESTINATION_BYTES);
     assert!(parse_cmap(&cmap(&body)).is_err());
 }
 
 #[test]
-fn ranges_that_add_up_past_the_entry_limit_make_the_cmap_unusable() {
-    // Each range alone is under the limit; together they are over it. The
-    // count is of work done, so ranges over the same codes count again.
-    let half = CMAP_MAX_ENTRIES / 2 + 1;
-    let body = format!(
-        "2 beginbfrange {a} {b} <0041> {a} {b} <0042> endbfrange",
-        a = hex(0),
-        b = hex(half - 1)
+fn a_document_s_fonts_share_one_budget() {
+    // Each font's map takes six tenths of the budget: the first is used, and
+    // the second font is left without one.
+    let each = CMAP_CODE_COST + 2 * CMAP_MAX_DESTINATION_BYTES as u64;
+    let map = cmap(&range(
+        CMAP_BUDGET * 6 / 10 / each,
+        CMAP_MAX_DESTINATION_BYTES,
+    ));
+    let map = stream("", std::str::from_utf8(&map).unwrap());
+    let font =
+        |n: u32| format!("<< /Type /Font /Subtype /Type1 /BaseFont /Courier /ToUnicode {n} 0 R >>");
+    let doc = sp_pdf::Document::load(pdf(&[
+        "<< /Type /Catalog /Pages 2 0 R >>".into(),
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".into(),
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R \
+         /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>"
+            .into(),
+        stream(
+            "",
+            "BT /F1 12 Tf 72 700 Td (A) Tj /F2 12 Tf 0 -50 Td (A) Tj ET",
+        ),
+        font(7),
+        font(8),
+        map.clone(),
+        map,
+    ]))
+    .expect("loads");
+    let page = doc.reader().page(0);
+    let text: Vec<&str> = page.items.iter().map(|i| i.str.as_str()).collect();
+    assert!(text[0].len() > 1, "{:?}", text[0]);
+    assert_eq!(
+        text.iter().filter(|t| **t == "A").count(),
+        1,
+        "{}",
+        text.len()
     );
-    assert!(parse_cmap(&cmap(&body)).is_err());
+}
+
+#[test]
+fn a_cmap_s_codespace_ranges_are_limited() {
+    let ranges = |n: usize| "1 begincodespacerange <00> <FF> endcodespacerange ".repeat(n);
+    // The helper writes one of its own.
+    assert!(parse_cmap(&cmap(&ranges(CMAP_MAX_CODESPACE_RANGES - 1))).is_ok());
+    assert!(parse_cmap(&cmap(&ranges(CMAP_MAX_CODESPACE_RANGES))).is_err());
 }
 
 #[test]
@@ -97,6 +163,34 @@ fn the_nesting_count_is_of_what_is_open_not_of_everything_read() {
     for _ in 0..PARSER_MAX_DEPTH * 4 {
         assert!(parser.get_obj().is_ok());
     }
+}
+
+#[test]
+fn an_inline_image_inside_another_s_dictionary_counts_as_nesting() {
+    use sp_pdf::lexer::Parser;
+    let far = "BI /A ".repeat(200_000).into_bytes();
+    assert!(Parser::new(&far).unwrap().get_obj().is_err());
+}
+
+#[test]
+fn a_dictionary_in_a_content_stream_has_a_limit_on_its_keys() {
+    use sp_pdf::lexer::{PARSER_MAX_KEYS, Parser};
+    let dict = |n: usize| {
+        let keys: String = (0..n).map(|i| format!("/K{i} 0 ")).collect();
+        format!("<< {keys}>> ").into_bytes()
+    };
+    assert!(
+        Parser::new(&dict(PARSER_MAX_KEYS))
+            .unwrap()
+            .get_obj()
+            .is_ok()
+    );
+    assert!(
+        Parser::new(&dict(PARSER_MAX_KEYS + 1))
+            .unwrap()
+            .get_obj()
+            .is_err()
+    );
 }
 
 // ---- JPEG components ----------------------------------------------------------------
