@@ -29,12 +29,43 @@ pub struct CMap {
     pub vertical: bool,
     pub built_in: bool,
     pub identity: bool,
+    /// Entries mapped so far, as work ([`CMAP_MAX_ENTRIES`]).
+    work: u64,
+    /// Past a limit: the CMap is unusable.
+    over: bool,
 }
 
 #[derive(Debug)]
 pub struct BuiltInUnavailable;
 
+/// Why an embedded CMap cannot be used. Either way the font is unusable,
+/// as pdf.js makes it when a CMap will not load.
+#[derive(Debug)]
+pub enum CMapError {
+    /// A built-in CMap other than Identity-H/V (see the module note).
+    BuiltInUnavailable,
+    /// Past [`CMAP_MAX_ENTRIES`] or [`CMAP_MAX_DESTINATION_BYTES`].
+    TooLarge,
+}
+
+impl From<BuiltInUnavailable> for CMapError {
+    fn from(_: BuiltInUnavailable) -> Self {
+        CMapError::BuiltInUnavailable
+    }
+}
+
 const MAX_MAP_RANGE: u64 = (1 << 24) - 1;
+
+/// The most entries one CMap may map, counted as work: every code a char or
+/// range line sets counts, again if it sets one already set. A real font's
+/// CMap maps tens of thousands at most; pdf.js has no limit, and past this
+/// one a hostile CMap could ask for gigabytes. Past it the CMap is unusable.
+pub const CMAP_MAX_ENTRIES: u64 = 1 << 20;
+
+/// The longest destination string, in bytes, one char or range line may
+/// map to. A real one is a character or a ligature of a few; every code in
+/// a range clones it, so its length multiplies the range's memory.
+pub const CMAP_MAX_DESTINATION_BYTES: usize = 512;
 
 impl CMap {
     pub fn new(built_in: bool) -> Self {
@@ -46,6 +77,28 @@ impl CMap {
             vertical: false,
             built_in,
             identity: false,
+            work: 0,
+            over: false,
+        }
+    }
+
+    /// Count `n` more entries of work; past [`CMAP_MAX_ENTRIES`] the CMap
+    /// is over and the caller stops.
+    fn spend(&mut self, n: u64) -> Result<(), ()> {
+        self.work = self.work.saturating_add(n);
+        if self.work > CMAP_MAX_ENTRIES {
+            self.over = true;
+            return Err(());
+        }
+        Ok(())
+    }
+
+    /// The entries a `low..=high` line sets.
+    fn span(low: u32, high: u32) -> u64 {
+        if high >= low {
+            (high - low) as u64 + 1
+        } else {
+            0
         }
     }
 
@@ -69,6 +122,7 @@ impl CMap {
         if high as u64 >= low as u64 && (high - low) as u64 > MAX_MAP_RANGE {
             return Err(());
         }
+        self.spend(Self::span(low, high))?;
         while low <= high {
             self.map.insert(low, CVal::Int(dst));
             dst += 1;
@@ -84,6 +138,11 @@ impl CMap {
         if high as u64 >= low as u64 && (high - low) as u64 > MAX_MAP_RANGE {
             return Err(());
         }
+        if dst.len() > CMAP_MAX_DESTINATION_BYTES {
+            self.over = true;
+            return Err(());
+        }
+        self.spend(Self::span(low, high))?;
         if dst.is_empty() {
             // charCodeAt(-1) is NaN; NaN + 1 > 0xff is false, so pdf.js
             // keeps appending fromCharCode(NaN) = "\0" to an empty string.
@@ -127,6 +186,14 @@ impl CMap {
         if high as u64 >= low as u64 && (high - low) as u64 > MAX_MAP_RANGE {
             return Err(());
         }
+        self.spend(Self::span(low, high).min(array.len() as u64))?;
+        if array
+            .iter()
+            .any(|o| matches!(o, Obj::Str(s) if s.len() > CMAP_MAX_DESTINATION_BYTES))
+        {
+            self.over = true;
+            return Err(());
+        }
         let mut i = 0;
         while low <= high && i < array.len() {
             let v = match &array[i] {
@@ -151,7 +218,18 @@ impl CMap {
     }
 
     pub fn map_one(&mut self, src: u32, dst: CVal) {
-        self.map.insert(src, dst);
+        if self.over {
+            return;
+        }
+        if let CVal::Str(d) = &dst
+            && d.len() > CMAP_MAX_DESTINATION_BYTES
+        {
+            self.over = true;
+            return;
+        }
+        if self.spend(1).is_ok() {
+            self.map.insert(src, dst);
+        }
     }
 
     pub fn lookup(&self, code: u32) -> Option<CVal> {
@@ -367,7 +445,7 @@ fn parse_codespace_range(c: &mut CMap, l: &mut Lexer<'_>) -> Result<(), ()> {
 }
 
 /// `parseCMap` over an embedded stream's bytes.
-pub fn parse_cmap(data: &[u8]) -> Result<CMap, BuiltInUnavailable> {
+pub fn parse_cmap(data: &[u8]) -> Result<CMap, CMapError> {
     let mut c = CMap::new(false);
     let mut lexer = Lexer::new(data, false);
     let mut previous: Option<String> = None;
@@ -415,6 +493,9 @@ pub fn parse_cmap(data: &[u8]) -> Result<CMap, BuiltInUnavailable> {
                 };
                 let _ = r; // errors are warnings; the loop goes on
                 // pdf.js does not reset `previous` on a command.
+                if c.over {
+                    return Err(CMapError::TooLarge);
+                }
             }
             _ => {}
         }
@@ -424,8 +505,11 @@ pub fn parse_cmap(data: &[u8]) -> Result<CMap, BuiltInUnavailable> {
     if let Some(u) = embedded_use_cmap {
         extend_cmap(&mut c, &u)?;
     }
+    if c.over {
+        return Err(CMapError::TooLarge);
+    }
     if c.is_identity_cmap() {
-        return create_built_in_cmap(&c.name.clone());
+        return Ok(create_built_in_cmap(&c.name.clone())?);
     }
     Ok(c)
 }
