@@ -395,3 +395,38 @@ fn a_jpeg_2000_picture_is_measured_with_every_channel_it_maps() {
     assert!(jpx_decodes(&file(3)));
     assert!(!jpx_decodes(&file(300)));
 }
+
+#[test]
+fn a_jpeg_2000_palette_counts_however_its_box_gives_its_length() {
+    let columns = |n: u8| {
+        let mut data = vec![0, 1, n];
+        data.extend(vec![7u8; n.into()]);
+        data.extend(vec![0u8; n.into()]);
+        data
+    };
+    let plain = |n: u8| jp2_box(b"pclr", &columns(n));
+    let extended = |n: u8| {
+        let data = columns(n);
+        let len = data.len() as u64 + 16;
+        [&[0, 0, 0, 1][..], b"pclr", &len.to_be_bytes(), &data].concat()
+    };
+    let picture = codestream(1300, 1300);
+    assert!(jpx_decodes(&jp2(&[], &plain(3), &picture)));
+    assert!(jpx_decodes(&jp2(&[], &extended(3), &picture)));
+    assert!(!jpx_decodes(&jp2(&[], &plain(255), &picture)));
+    assert!(!jpx_decodes(&jp2(&[], &extended(255), &picture)));
+}
+
+/// [`codestream`], cut into tiles `t` pixels square.
+fn tiled(w: u32, h: u32, t: u32) -> Vec<u8> {
+    let mut c = codestream(w, h);
+    c[24..28].copy_from_slice(&t.to_be_bytes());
+    c[28..32].copy_from_slice(&t.to_be_bytes());
+    c
+}
+
+#[test]
+fn a_jpeg_2000_picture_has_a_limit_on_its_tiles() {
+    assert!(jpx_decodes(&tiled(1000, 1000, 64)));
+    assert!(!jpx_decodes(&tiled(1000, 1000, 1)));
+}

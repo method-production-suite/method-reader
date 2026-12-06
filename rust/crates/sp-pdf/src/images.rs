@@ -685,34 +685,55 @@ fn jpx_properties(data: &[u8]) -> Result<(u32, u32, u32), ImageError> {
     Err(ImageError)
 }
 
-/// At most how many channels decoding this JPEG 2000 file can make: the most
-/// any codestream header, palette or channel map in it declares. The decoder
-/// does not say before it decodes. Everything in the file that looks like one
-/// of the three counts, so a second one cannot hide the one that is read; a
-/// chance match needs four bytes to agree.
-fn jpx_channels(data: &[u8]) -> usize {
-    let be = |at: usize, n: usize| -> usize {
+/// How many tiles, times components, a JPEG 2000 picture may have. Each takes
+/// memory of its own, and a real picture has some hundreds.
+const JPX_MAX_TILES: u64 = 1 << 16;
+
+/// At most how many channels decoding this JPEG 2000 file can make, and how
+/// many tiles times components: the most any codestream header, palette or
+/// channel map in it declares. The decoder does not say before it decodes.
+/// Everything in the file that looks like one of the three counts, so a
+/// second one cannot hide the one that is read; a chance match needs four
+/// bytes to agree.
+fn jpx_channels_and_tiles(data: &[u8]) -> (u64, u64) {
+    let be = |at: usize, n: usize| -> u64 {
         (at..at + n).fold(0, |v, i| {
-            (v << 8) | usize::from(data.get(i).copied().unwrap_or(0))
+            (v << 8) | u64::from(data.get(i).copied().unwrap_or(0))
         })
     };
-    let mut most = 1;
+    let (mut most, mut tiles) = (1, 1);
     for (i, b) in data.windows(4).enumerate() {
         let channels = match b {
-            // SOC then SIZ, as every codestream starts: Csiz.
-            [0xff, 0x4f, 0xff, 0x51] => be(i + 40, 2),
+            // SOC then SIZ, as every codestream starts. Xsiz, Ysiz at 8;
+            // XTsiz, YTsiz at 24; XTOsiz, YTOsiz at 32; Csiz at 40.
+            [0xff, 0x4f, 0xff, 0x51] => {
+                let across = |o: usize| {
+                    (be(i + 8 + o, 4).saturating_sub(be(i + 32 + o, 4)))
+                        .div_ceil(be(i + 24 + o, 4).max(1))
+                };
+                let components = be(i + 40, 2);
+                tiles = tiles.max(
+                    across(0)
+                        .saturating_mul(across(4))
+                        .saturating_mul(components),
+                );
+                components
+            }
+            // The columns come after the rows (two bytes), and both after
+            // the box's length again, in eight bytes, when that is 1.
+            b"pclr" if i >= 4 && be(i - 4, 4) == 1 => be(i + 14, 1),
             b"pclr" => be(i + 6, 1),
             // Four bytes an entry; a length of 0 or 1 is said elsewhere, so
             // take the most the file could hold.
             b"cmap" if i >= 4 => match be(i - 4, 4) {
-                0 | 1 => data.len() / 4,
-                len => len.min(data.len()).saturating_sub(8) / 4,
+                0 | 1 => data.len() as u64 / 4,
+                len => len.min(data.len() as u64).saturating_sub(8) / 4,
             },
             _ => continue,
         };
         most = most.max(channels);
     }
-    most
+    (most, tiles)
 }
 
 /// What OpenJPEG's pdf.js glue returns: 8-bit samples, interleaved, laid
@@ -743,8 +764,9 @@ fn decode_jpx(
     // another header, and a picture may have no smaller size to decode at.
     // Every channel is a buffer of that size.
     let pixels = u64::from(image.width()) * u64::from(image.height());
-    let channels = jpx_channels(data).max(num_components) as u64;
-    if pixels > MAX_PIXELS as u64 || pixels * channels > 4 * MAX_PIXELS as u64 {
+    let (channels, tiles) = jpx_channels_and_tiles(data);
+    let samples = pixels.saturating_mul(channels.max(num_components as u64));
+    if pixels > MAX_PIXELS as u64 || samples > 2 * MAX_PIXELS as u64 || tiles > JPX_MAX_TILES {
         return Err(ImageError);
     }
     let mut ctx = hayro_jpeg2000::DecoderContext::default();
