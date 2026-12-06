@@ -134,6 +134,18 @@ impl Reader<'_> {
         read_page(&self.xref, &mut self.state, dict, index)
     }
 
+    /// Whether one of this crate's limits has left part of what was read so
+    /// far unread. Nothing else says so: the text or picture is only missing
+    /// or wrong.
+    pub fn limit_hit(&self) -> bool {
+        self.xref.limit_hit()
+    }
+
+    /// What the document's CMaps have spent of [`cmap::CMAP_BUDGET`].
+    pub fn cmap_spent(&self) -> u64 {
+        self.xref.cmap_spent()
+    }
+
     /// The pixels behind a `paintImageXObject` id, decoded the way pdf.js
     /// decodes them; `None` where pdf.js's would be missing or null.
     pub fn image(&self, obj_id: &str) -> Option<PdfImage> {

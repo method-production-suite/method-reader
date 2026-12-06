@@ -381,8 +381,18 @@ pub fn convert_pdf(bytes: Vec<u8>, opts: ConvertOptions) -> Result<ConvertResult
     let mut reader = doc.reader();
     let facts = sp_pdf::read_pages(&doc, &mut reader);
     let fetch = |id: &str| sp_pdf::image_fact(&reader, id);
-    convert_read(&facts, opts, Some(&fetch))
+    let mut result = convert_read(&facts, opts, Some(&fetch))?;
+    if reader.limit_hit() {
+        result.warnings.insert(0, LIMIT_WARNING.into());
+    }
+    Ok(result)
 }
+
+/// Said of a book whose PDF went past one of sp-pdf's limits. The limits are
+/// far above any real script's needs, but a PDF past one still makes a book,
+/// and nothing in it would say that some of it is wrong.
+pub const LIMIT_WARNING: &str = "this PDF is too complex to read in full, so some of its text or \
+                                 pictures may be missing or wrong. Check the book against the PDF";
 
 /// `convertPdf`, from facts already read (an oracle dump's, or a test's).
 pub fn convert_facts(

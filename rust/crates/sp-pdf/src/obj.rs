@@ -204,6 +204,8 @@ pub struct XRef<'p> {
     cache: RefCell<HashMap<Ref, Obj>>,
     /// What the document's CMaps have left to spend.
     cmap_budget: Cell<u64>,
+    /// Whether a limit has left part of the document unread.
+    limit_hit: Cell<bool>,
 }
 
 impl<'p> XRef<'p> {
@@ -212,6 +214,7 @@ impl<'p> XRef<'p> {
             pdf,
             cache: RefCell::new(HashMap::new()),
             cmap_budget: Cell::new(crate::cmap::CMAP_BUDGET),
+            limit_hit: Cell::new(false),
         }
     }
 
@@ -220,7 +223,21 @@ impl<'p> XRef<'p> {
         let mut left = self.cmap_budget.get();
         let read = crate::cmap::parse_cmap_within(data, &mut left);
         self.cmap_budget.set(left);
+        if matches!(read, Err(crate::cmap::CMapError::TooLarge)) {
+            self.limit_hit.set(true);
+        }
         read
+    }
+
+    /// What the document's CMaps have spent of their budget.
+    pub fn cmap_spent(&self) -> u64 {
+        crate::cmap::CMAP_BUDGET - self.cmap_budget.get()
+    }
+
+    /// Whether a limit has left part of the document unread, so what was
+    /// read may be wrong.
+    pub fn limit_hit(&self) -> bool {
+        self.limit_hit.get()
     }
 
     pub fn pdf(&self) -> &'p hayro_syntax::Pdf {
