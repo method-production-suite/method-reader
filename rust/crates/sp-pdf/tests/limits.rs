@@ -868,32 +868,86 @@ fn a_cross_reference_stream_lists_only_so_many_objects() {
     );
 }
 
+/// A one-page document with `n` of this object stream in it and no
+/// cross-reference table, so the file is searched and every one is decoded.
+fn searched(n: usize, object_stream: &[u8]) -> Vec<u8> {
+    let mut out = b"%PDF-1.5\n".to_vec();
+    for i in 0..n {
+        out.extend(format!("{} 0 obj\n", 100 + i).into_bytes());
+        out.extend(object_stream);
+        out.extend(b"\nendobj\n");
+    }
+    out.extend(b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+    out.extend(b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n");
+    out.extend(b"3 0 obj\n<< /Type /Page /Parent 2 0 R >>\nendobj\n");
+    out.extend(b"trailer\n<< /Root 1 0 R >>\n");
+    out
+}
+
 #[test]
 fn a_document_s_object_streams_have_a_limit_between_them() {
-    use hayro_syntax::limits::{MAX_OWN, MAX_OWN_STREAM};
-    // The same catalog listed for the search for objects to come upon, with
-    // enough object streams before it to pass the limit in all.
-    let full = bytes_stream(
-        "/Type /ObjStm /N 0 /First 0 /Filter /RunLengthDecode",
-        &run_length(b"", MAX_OWN_STREAM - (1 << 20)),
-    );
-    let file = |n: usize| {
-        let mut out = b"%PDF-1.5\n".to_vec();
-        for i in 0..n {
-            out.extend(format!("{} 0 obj\n", 100 + i).into_bytes());
-            out.extend(&full);
-            out.extend(b"\nendobj\n");
-        }
-        // No cross-reference table, so it is searched.
-        out.extend(b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
-        out.extend(b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n");
-        out.extend(b"3 0 obj\n<< /Type /Page /Parent 2 0 R >>\nendobj\n");
-        out.extend(b"trailer\n<< /Root 1 0 R >>\n");
-        out
+    use hayro_syntax::limits::MAX_OWN_STREAM;
+    let hit = |n, dict: &str, body: &[u8]| {
+        let dict = format!("/Type /ObjStm /N 0 /First 0 {dict}");
+        opens(searched(n, &bytes_stream(&dict, body)))
+            .expect("opens")
+            .1
     };
-    let hit = |n| opens(file(n)).expect("opens").1;
-    assert!(!hit(1));
-    assert!(hit(MAX_OWN / MAX_OWN_STREAM + 2));
+    let nearly = MAX_OWN_STREAM - (1 << 20);
+    let run = "/Filter /RunLengthDecode";
+    assert!(!hit(1, run, &run_length(b"", nearly)));
+    assert!(hit(6, run, &run_length(b"", nearly)));
+    // With next to none of it left.
+    let exactly = "/Filter /FlateDecode";
+    assert!(hit(5, exactly, &flate(b"", MAX_OWN_STREAM - 1)));
+    // What is thrown away at the end counts: a last filter that stops at
+    // once, and rows longer than the data.
+    let hex = "/Filter [/RunLengthDecode /ASCIIHexDecode]";
+    assert!(!hit(1, hex, &run_length(b">", nearly)));
+    assert!(hit(6, hex, &run_length(b">", nearly)));
+    let rows = "/Filter /FlateDecode /DecodeParms << /Predictor 15 /Columns 2000000000 >>";
+    assert!(hit(6, rows, &flate(b"", nearly)));
+    // So does what was decoded before it failed.
+    let bad = "/Filter [/RunLengthDecode /LZWDecode]";
+    assert!(hit(6, bad, &run_length(&[0xff; 64], nearly)));
+}
+
+#[test]
+fn an_object_stream_lists_only_so_many_objects() {
+    let file = |n: usize| {
+        let body = miniz_oxide::deflate::compress_to_vec_zlib(&b"0 0 ".repeat(n), 1);
+        let dict = format!("/Type /ObjStm /N {n} /First 0 /Filter /FlateDecode");
+        searched(1, &bytes_stream(&dict, &body))
+    };
+    assert!(!opens(file(10_000)).expect("opens").1);
+    assert!(opens(file(12_000_000)).expect("opens").1);
+}
+
+#[test]
+fn searching_a_file_for_its_objects_stops_when_its_time_is_up() {
+    let file = || searched(1, &bytes_stream("/Type /ObjStm /N 0 /First 0", b""));
+    assert!(!opens(file()).expect("opens").1);
+    hayro_syntax::limits::set_search_time(std::time::Duration::ZERO);
+    assert!(opens(file()).is_none());
+    assert!(hayro_syntax::limits::hit());
+}
+
+#[test]
+fn a_page_pays_for_what_its_streams_decode_to_on_the_way() {
+    let page = |times: usize| {
+        let mut objects: Vec<Vec<u8>> =
+            one_page(&format!("/Contents [{}]", "4 0 R ".repeat(times)))
+                .into_iter()
+                .map(String::into_bytes)
+                .collect();
+        objects.push(bytes_stream(
+            "/Filter [/RunLengthDecode /ASCIIHexDecode]",
+            &run_length(b">", 32 << 20),
+        ));
+        pdf(&objects)
+    };
+    assert!(!opens(page(2)).expect("opens").1);
+    assert!(opens(page(20)).expect("opens").1);
 }
 
 #[test]

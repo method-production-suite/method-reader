@@ -385,8 +385,12 @@ impl<'p> XRef<'p> {
         if self.must_stop(0) {
             return None;
         }
-        let bytes = self.picture_bytes(s)?;
-        self.spend(bytes.len() as u64).then_some(bytes)
+        // What every filter made on the way counts, not only the last.
+        let before = hayro_syntax::limits::produced();
+        let bytes = self.picture_bytes(s);
+        let made = hayro_syntax::limits::produced().wrapping_sub(before);
+        let kept = bytes.as_ref().map_or(0, Vec::len);
+        self.spend(made.max(kept) as u64).then_some(bytes)?
     }
 
     /// [`Self::stream_bytes`] for a picture, which spends none of the work.
