@@ -140,6 +140,12 @@ fn fallback_xref_map_inner<'a>(
                                 if offset.is_none() {
                                     continue;
                                 }
+                                if crate::limits::over(
+                                    xref_map.len(),
+                                    crate::limits::MAX_OBJECTS,
+                                ) {
+                                    break;
+                                }
 
                                 let id = ObjectIdentifier::new(*obj_num, 0);
                                 // If we already found an entry for that object number that was not
@@ -869,7 +875,8 @@ fn populate_from_xref_stream<'a>(
         return None;
     }
 
-    let xref_data = stream.decoded_data().ok()?;
+    let xref_data =
+        crate::limits::own(stream.raw_data().len(), || stream.decoded_data().ok())?;
     let mut xref_reader = Reader::new(xref_data.as_ref());
 
     if let Some(arr) = stream.dict().get::<Array<'_>>(INDEX) {
@@ -931,6 +938,10 @@ fn xref_stream_subsection<'a>(
     insert_map: &mut XrefMap,
 ) -> Option<()> {
     for i in 0..num_elements {
+        if crate::limits::over(insert_map.len(), crate::limits::MAX_OBJECTS) {
+            return None;
+        }
+
         let f_type = if f1_len == 0 {
             1
         } else {
@@ -1037,7 +1048,8 @@ pub(crate) struct ObjectStream {
 
 impl ObjectStream {
     pub(crate) fn new(stream: &Stream<'_>) -> Option<Self> {
-        let data = stream.decoded_data().ok()?.into_owned();
+        let data = crate::limits::own(stream.raw_data().len(), || stream.decoded_data().ok())?
+            .into_owned();
         let offsets = Self::read_offsets(stream, &data).unwrap_or_default();
 
         Some(Self { data, offsets })

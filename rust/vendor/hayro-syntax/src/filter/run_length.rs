@@ -5,8 +5,13 @@ use alloc::vec::Vec;
 pub(crate) fn decode(data: &[u8]) -> Option<Vec<u8>> {
     let mut reader = Reader::new(data);
     let mut decoded = vec![];
+    let max = crate::limits::max();
 
     loop {
+        if crate::limits::over(decoded.len(), max) {
+            return None;
+        }
+
         let length = reader.read_byte()?;
 
         match length {

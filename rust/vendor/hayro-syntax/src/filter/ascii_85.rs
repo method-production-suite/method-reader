@@ -7,6 +7,11 @@ use alloc::vec::Vec;
 pub(crate) fn decode(data: &[u8]) -> Option<Vec<u8>> {
     const POW_85: [u32; 5] = [52200625, 614125, 7225, 85, 1];
 
+    // A byte decodes to four at most.
+    if crate::limits::over(data.len(), crate::limits::max() / 4) {
+        return None;
+    }
+
     let mut reader = Reader::new(data);
 
     let mut read_byte = || -> Option<u8> {

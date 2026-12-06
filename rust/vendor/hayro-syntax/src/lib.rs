@@ -90,6 +90,7 @@ pub(crate) mod util;
 
 pub mod content;
 mod crypto;
+pub mod limits;
 pub mod metadata;
 pub mod object;
 pub mod page;

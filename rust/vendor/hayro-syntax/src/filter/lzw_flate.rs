@@ -76,6 +76,7 @@ pub(crate) mod flate {
             code_size: u8,
             output: Vec<u8>,
             eof: bool,
+            max: usize,
         }
 
         impl<'a> FlateStream<'a> {
@@ -87,12 +88,16 @@ pub(crate) mod flate {
                     code_size: 0,
                     output: Vec::new(),
                     eof: false,
+                    max: crate::limits::max(),
                 }
             }
 
             fn decode(&mut self) -> Option<Vec<u8>> {
                 while !self.eof && self.pos < self.data.len() {
                     self.read_block();
+                    if crate::limits::over(self.output.len(), self.max) {
+                        return None;
+                    }
                 }
 
                 Some(core::mem::take(&mut self.output))
@@ -263,6 +268,10 @@ pub(crate) mod flate {
                 };
 
                 loop {
+                    if self.output.len() > self.max {
+                        return;
+                    }
+
                     let code1 = match self.get_code(&lit_code_table) {
                         Some(c) => c,
                         None => {
@@ -576,8 +585,13 @@ pub(crate) mod lzw {
         let mut reader = BitReader::new(data);
         let mut decoded = vec![];
         let mut prev = None;
+        let max = crate::limits::max();
 
         loop {
+            if crate::limits::over(decoded.len(), max) {
+                return None;
+            }
+
             let next = match reader.read(bit_size) {
                 Some(code) => code as usize,
                 None => {
@@ -753,6 +767,11 @@ fn apply_predictor(data: Vec<u8>, params: &PredictorParams) -> Option<Vec<u8>> {
 
             if !matches!(params.bits_per_component, 1 | 2 | 4 | 8 | 16) {
                 return None;
+            }
+
+            // No whole row: nothing to size a row's buffers for.
+            if num_rows == 0 {
+                return Some(Vec::new());
             }
 
             let (bit_size, chunk_len) = if is_png_predictor {
