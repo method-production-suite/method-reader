@@ -12,6 +12,7 @@ pub(crate) fn decode(data: &[u8]) -> Option<Vec<u8>> {
         return None;
     }
 
+    crate::limits::add_produced(data.len() * 4);
     let mut reader = Reader::new(data);
 
     let mut read_byte = || -> Option<u8> {

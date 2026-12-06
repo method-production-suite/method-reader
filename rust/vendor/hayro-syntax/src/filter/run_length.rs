@@ -9,6 +9,7 @@ pub(crate) fn decode(data: &[u8]) -> Option<Vec<u8>> {
 
     loop {
         if crate::limits::over(decoded.len(), max) {
+            crate::limits::add_produced(decoded.len());
             return None;
         }
 
@@ -31,6 +32,7 @@ pub(crate) fn decode(data: &[u8]) -> Option<Vec<u8>> {
         }
     }
 
+    crate::limits::add_produced(decoded.len());
     Some(decoded)
 }
 

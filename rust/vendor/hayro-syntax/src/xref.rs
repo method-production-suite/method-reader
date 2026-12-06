@@ -82,8 +82,12 @@ fn fallback_xref_map_inner<'a>(
     let mut r = Reader::new(data.as_ref());
 
     let mut last_obj_num = None;
+    let deadline = crate::limits::search_deadline();
 
-    loop {
+    for turn in 0_u32.. {
+        if turn.is_multiple_of(256) && crate::limits::late(deadline) {
+            break;
+        }
         let cur_pos = r.offset();
 
         let mut old_r = r.clone();
@@ -186,6 +190,9 @@ fn fallback_xref_map_inner<'a>(
     let mut trailer_dict = None;
 
     for dict in trailer_dicts {
+        if crate::limits::late(deadline) {
+            break;
+        }
         if let Some(root_id) = dict.get_raw::<Dict<'_>>(ROOT) {
             let check = |dict: &Dict<'_>| -> bool { dict.contains_key(PAGES) };
 
@@ -876,7 +883,7 @@ fn populate_from_xref_stream<'a>(
     }
 
     let xref_data =
-        crate::limits::own(stream.raw_data().len(), || stream.decoded_data().ok())?;
+        crate::limits::own(|| stream.decoded_data().ok())?;
     let mut xref_reader = Reader::new(xref_data.as_ref());
 
     if let Some(arr) = stream.dict().get::<Array<'_>>(INDEX) {
@@ -1048,8 +1055,7 @@ pub(crate) struct ObjectStream {
 
 impl ObjectStream {
     pub(crate) fn new(stream: &Stream<'_>) -> Option<Self> {
-        let data = crate::limits::own(stream.raw_data().len(), || stream.decoded_data().ok())?
-            .into_owned();
+        let data = crate::limits::own(|| stream.decoded_data().ok())?.into_owned();
         let offsets = Self::read_offsets(stream, &data).unwrap_or_default();
 
         Some(Self { data, offsets })
@@ -1065,6 +1071,9 @@ impl ObjectStream {
         let mut last_offset = None;
 
         for _ in 0..num_objects {
+            if !crate::limits::spend(size_of::<(u32, Option<usize>)>()) {
+                return None;
+            }
             r.skip_white_spaces_and_comments();
             // Skip object number
             let obj_num = r.read_without_context::<u32>()?;

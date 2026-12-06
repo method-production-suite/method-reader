@@ -96,10 +96,12 @@ pub(crate) mod flate {
                 while !self.eof && self.pos < self.data.len() {
                     self.read_block();
                     if crate::limits::over(self.output.len(), self.max) {
+                        crate::limits::add_produced(self.output.len());
                         return None;
                     }
                 }
 
+                crate::limits::add_produced(self.output.len());
                 Some(core::mem::take(&mut self.output))
             }
 
@@ -570,6 +572,7 @@ pub(crate) mod lzw {
         let params = PredictorParams::from_params(params);
 
         let decoded = decode_impl(data, params.early_change)?;
+        crate::limits::add_produced(decoded.len());
 
         apply_predictor(decoded, &params)
     }
@@ -589,6 +592,7 @@ pub(crate) mod lzw {
 
         loop {
             if crate::limits::over(decoded.len(), max) {
+                crate::limits::add_produced(decoded.len());
                 return None;
             }
 
