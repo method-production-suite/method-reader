@@ -46,17 +46,18 @@ Release go-aheads:
   were accepted here: they held the old program name and the save-kindle
   line that called the AZW3 beta (#109), and nothing else changed.
 
-Decided, to build next:
+Decided:
 
-- **The name a book gets on a reader** (the owner, 2026-12-05: yes). Today a book sent
-  to a reader is named after its PDF, so two different scripts whose PDFs
-  share a name land on the same file: the second replaces the first, and
-  on a Kindle the first book's reading position and notes move to the
-  second. The fix: name the copy on the reader after the script's
-  library folder instead. That folder is already the PDF's name for
+- **The name a book gets on a reader** (the owner, 2026-12-05: yes).
+  Built. A book sent from the library goes onto the reader under its
+  script folder's name, not its PDF's. That folder is the PDF's name for
   almost every script and gains a short code only when another script
-  already has that name, so most books keep the name they have today and
-  only the clashing one changes. Next after the weekly build is green.
+  already had that name, so most books keep the name they always had, and
+  two scripts whose PDFs share a name no longer land on one file (where
+  the second replaced the first, and on a Kindle took its reading
+  position and notes). sp-engine's `reader_file_name` decides it; every
+  route (USB, MTP, reMarkable) copies under it. docs/device-library.md
+  has the rule.
 
 Built on the recommendation (reversible):
 

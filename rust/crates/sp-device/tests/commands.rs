@@ -701,3 +701,124 @@ fn mtp_two_kindles_are_two_ids_and_an_id_picks_one() {
     assert_eq!(sent.device.name, "Kindle Scribe");
     assert_eq!(put.calls()[0][2], "G000INVENTED02");
 }
+
+// ---- the name on the reader (the owner, 2026-12-05) -------------------------------
+// The engine picks the name a book gets on a reader (the script folder's), and
+// every route copies under it; with none given, the file's own name.
+
+#[test]
+fn a_given_name_is_the_file_s_name_on_a_mounted_reader() {
+    let sc = scratch("method-reader-cli-devices-");
+    let device = kindle_volume(sc.path());
+    let file = book(sc.path(), "Field Station.azw3");
+    let remember = |_: &str| {};
+    let d = device.clone();
+    let scan = move |_: Option<&[String]>| vec![d.clone()];
+    let probe = |_: &str, _: Duration| Ok(false);
+    let mut options = SendOptions::new(&file, &remember);
+    options.name = Some("Field Station-1a2b3c4d.azw3".into());
+    options.list = ListDevicesOptions {
+        scan: Some(&scan),
+        probe: Some(&probe),
+        skip_mtp: true,
+        ..Default::default()
+    };
+    let result = send_command(&options).unwrap();
+    let docs = Path::new(device.volume.as_deref().unwrap()).join("documents");
+    assert_eq!(
+        result.destination.unwrap(),
+        s(&docs.join("Field Station-1a2b3c4d.azw3"))
+    );
+    assert!(!docs.join("Field Station.azw3").exists());
+}
+
+#[test]
+fn a_given_name_is_the_path_an_mtp_kindle_is_handed() {
+    let case = mtp_case("Field Station.kfx");
+    let put = helper(DONE);
+    let scan = |_: Option<&[String]>| Vec::new();
+    let devices = vec![mtp_kindle("Kindle Paperwhite", "G000INVENTED01")];
+    let mtp = move || Ok(devices.clone());
+    let probe = |_: &str, _: Duration| Ok(false);
+    let remember = |_: &str| {};
+    let mut options = SendOptions::new(&case.file, &remember);
+    options.name = Some("Field Station-1a2b3c4d.kfx".into());
+    options.list = ListDevicesOptions {
+        scan: Some(&scan),
+        mtp: Some(&mtp),
+        probe: Some(&probe),
+        ..Default::default()
+    };
+    options.mtp = MtpSend {
+        helper: Some(Some("/fake/method-reader-mtp".into())),
+        run: &*put,
+        timeout: Duration::from_secs(600),
+    };
+    send_command(&options).unwrap();
+    assert_eq!(put.calls()[0][4], "documents/Field Station-1a2b3c4d.kfx");
+}
+
+/// A tablet that answers 200 and keeps the uploaded file's name.
+struct NameKeeper(Mutex<Vec<String>>);
+
+impl sp_device::remarkable::HttpClient for NameKeeper {
+    fn get(&self, _: &str, _: Duration) -> Result<u16, String> {
+        Ok(200)
+    }
+    fn post_file(
+        &self,
+        _: &str,
+        part: &sp_device::remarkable::FilePart,
+        _: Duration,
+    ) -> Result<u16, String> {
+        self.0.lock().unwrap().push(part.filename.clone());
+        Ok(200)
+    }
+}
+
+#[test]
+fn a_given_name_is_the_file_name_a_remarkable_is_sent() {
+    let sc = scratch("method-reader-cli-devices-");
+    let file = book(sc.path(), "Field Station.epub");
+    let tablet = NameKeeper(Mutex::new(Vec::new()));
+    let remember = |_: &str| {};
+    let scan = |_: Option<&[String]>| Vec::new();
+    let probe = |_: &str, _: Duration| Ok(true);
+    let mut options = SendOptions::new(&file, &remember);
+    options.name = Some("Field Station-1a2b3c4d.epub".into());
+    options.list = ListDevicesOptions {
+        scan: Some(&scan),
+        probe: Some(&probe),
+        skip_mtp: true,
+        ..Default::default()
+    };
+    options.http = &tablet;
+    send_command(&options).unwrap();
+    assert_eq!(*tablet.0.lock().unwrap(), ["Field Station-1a2b3c4d.epub"]);
+}
+
+#[test]
+fn a_name_with_a_folder_in_it_is_ignored_for_the_file_s_own() {
+    let remember = |_: &str| {};
+    let mut options = SendOptions::new("/lib/Field Station.azw3", &remember);
+    for bad in [
+        "../Field Station.azw3",
+        "sub/x.azw3",
+        "a\\b.azw3",
+        "..",
+        ".",
+        "",
+    ] {
+        options.name = Some(bad.into());
+        assert_eq!(
+            sp_device::commands::name_on_reader(&options),
+            "Field Station.azw3",
+            "{bad:?}"
+        );
+    }
+    options.name = Some("Field Station-1a2b3c4d.azw3".into());
+    assert_eq!(
+        sp_device::commands::name_on_reader(&options),
+        "Field Station-1a2b3c4d.azw3"
+    );
+}

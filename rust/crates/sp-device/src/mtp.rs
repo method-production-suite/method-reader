@@ -324,6 +324,27 @@ pub fn put_to_mtp_kindle(
     wait: Option<Duration>,
     timeout: Duration,
 ) -> MtpPutAnswer {
+    put_to_mtp_kindle_as(
+        helper,
+        run,
+        serial,
+        file,
+        &host::basename(file),
+        wait,
+        timeout,
+    )
+}
+
+/// [`put_to_mtp_kindle`], the copy called `name` (a plain file name).
+pub fn put_to_mtp_kindle_as(
+    helper: Option<&str>,
+    run: &dyn Runner,
+    serial: &str,
+    file: &str,
+    name: &str,
+    wait: Option<Duration>,
+    timeout: Duration,
+) -> MtpPutAnswer {
     let Some(helper) = helper else {
         return MtpPutAnswer::Failed {
             code: "helper-missing".into(),
@@ -336,7 +357,7 @@ pub fn put_to_mtp_kindle(
         "put".into(),
         serial.into(),
         file.into(),
-        kindle_device_path(file),
+        kindle_device_path(name),
     ];
     if let Some(wait) = wait.filter(|w| !w.is_zero()) {
         argv.push("--wait-ms".into());

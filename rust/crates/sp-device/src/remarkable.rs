@@ -121,6 +121,16 @@ pub fn upload_to_remarkable(
     file: &str,
     endpoint: &str,
 ) -> Result<(), RemarkableUploadError> {
+    upload_to_remarkable_as(client, file, &host::basename(file), endpoint)
+}
+
+/// [`upload_to_remarkable`], the upload called `name` (a plain file name).
+pub fn upload_to_remarkable_as(
+    client: &dyn HttpClient,
+    file: &str,
+    name: &str,
+    endpoint: &str,
+) -> Result<(), RemarkableUploadError> {
     if !remarkable_accepts(file) {
         return Err(failed(not_accepted_message(file)));
     }
@@ -153,7 +163,7 @@ pub fn upload_to_remarkable(
     };
     let part = FilePart {
         field: "file".into(),
-        filename: host::basename(file),
+        filename: name.to_owned(),
         mime: mime.into(),
         bytes,
     };

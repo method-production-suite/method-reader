@@ -163,6 +163,27 @@ fn send_json_reports_the_device_and_the_destination_and_the_bytes_moved() {
     );
 }
 
+/// A book from the second of two scripts whose PDFs are both called "Field
+/// Station": its library folder is the coded one, and that is its name on the
+/// reader (the owner, 2026-12-05), so it never replaces the first script's.
+#[test]
+fn a_library_book_takes_its_script_folder_s_name_on_the_reader() {
+    let (sb, volume) = with_kindle();
+    sb.write(
+        "lib/Field Station-1a2b3c4d/source.json",
+        format!(
+            "{{\n  \"source\": \"{}\"\n}}\n",
+            sb.p("b/Field Station.pdf")
+        ),
+    );
+    let file = book_at(&sb, "lib/Field Station-1a2b3c4d/Field Station.azw3");
+    let ran = sb.run(&["send", &file, "--json"]);
+    assert_eq!(ran.code, 0, "{}", ran.stderr);
+    let destination = common::join(&volume, "documents/Field Station-1a2b3c4d.azw3");
+    assert_eq!(ran.json()["destination"], destination.as_str());
+    assert_eq!(read(&destination), "book-bytes");
+}
+
 #[test]
 fn a_send_that_fails_remembers_nothing() {
     let sb = Sandbox::new();

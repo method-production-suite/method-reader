@@ -196,6 +196,37 @@ pub fn in_script_folder(path: &str) -> bool {
     recorded_source(&host::dirname(&host::resolve(&[path]))).is_some()
 }
 
+/// The name a book gets on a reader (the owner, 2026-12-05): its script
+/// folder's name in place of the PDF's, so two scripts whose PDFs share a
+/// name never land on one file there (the second would replace the first,
+/// and on a Kindle take its reading position and notes). The folder is the
+/// PDF's name unless another script already had it, so for almost every
+/// book this is its own name. A book in a script folder or its `sides`
+/// folder whose name starts with the PDF's has that start replaced; any
+/// other file (one from outside the library, or one a person renamed) keeps
+/// its own name.
+pub fn reader_file_name(file: &str) -> String {
+    let path = host::resolve(&[file]);
+    let name = host::basename(&path);
+    let parent = host::dirname(&path);
+    let folder = if host::basename(&parent) == crate::commands::library_sides::SIDES_FOLDER
+        && recorded_source(&parent).is_none()
+    {
+        host::dirname(&parent)
+    } else {
+        parent
+    };
+    let Some(source) = recorded_source(&folder) else {
+        return name;
+    };
+    let stem = stem_of(&source);
+    let folder_name = host::basename(&folder);
+    match name.strip_prefix(stem.as_str()) {
+        Some(rest) if folder_name != stem => format!("{folder_name}{rest}"),
+        _ => name,
+    }
+}
+
 /// `folderFor(source, root)`: the folder this input owns inside `root`,
 /// free or already its own, hashed off the absolute path when the plain
 /// name belongs to another script.
