@@ -29,10 +29,11 @@ regex.workspace = true
 # The system Trash (the Recycle Bin on Windows, the freedesktop trash on
 # Linux) for `library-remove`: moving a file there takes a system call no
 # safe standard-library function makes, and the workspace forbids unsafe
-# code. No chrono (it only dates a Linux trash listing, which nothing here
-# reads); Windows needs one COM threading feature named, and the default's
-# is kept.
-trash = { version = "=5.4.0", default-features = false, features = ["coinit_apartmentthreaded"] }
+# code. No chrono or jiff (they only date a Linux trash listing, which
+# nothing here reads); Windows needs one COM threading feature named, and
+# the default's is kept; Linux needs "freedesktop" named, or trash 5.4 has
+# no Linux trash at all and does not compile there.
+trash = { version = "=5.4.0", default-features = false, features = ["coinit_apartmentthreaded", "freedesktop"] }
 
 [target.'cfg(unix)'.dependencies]
 # Safe wrappers for the two process-group calls a Calibre timeout needs
