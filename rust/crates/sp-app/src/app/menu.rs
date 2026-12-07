@@ -8,7 +8,9 @@
 //! The Edit items carry their usual shortcuts, which macOS then hands to the
 //! menu and not to the window; so each one is passed on to egui as the
 //! keystroke or clipboard event it stands for, and the device-request field
-//! copies and pastes exactly as before. Windows and Linux had no menu.
+//! copies and pastes exactly as before. While a native dialog is up its own
+//! fields need them instead, so the system's Edit items stand in for ours
+//! ([`Menus::for_dialog`]). Windows and Linux had no menu.
 
 /// What an Edit item stands for in egui's own terms.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,6 +51,8 @@ pub use mac::Menus;
 
 #[cfg(target_os = "macos")]
 mod mac {
+    use std::cell::Cell;
+
     use crate::model::convert::Platform;
     use crate::model::help::{HelpItem, groups};
     use crate::model::names::PRODUCT;
@@ -57,10 +61,18 @@ mod mac {
 
     use super::{EditAction, edit_events};
 
+    /// Where Edit stands in the bar: after the app's own menu.
+    const EDIT_POSITION: usize = 1;
+
     /// The menu bar, kept alive for the window's life, its Edit items, and
     /// the items that open the window's Help sheets.
     pub struct Menus {
-        _menu: Menu,
+        menu: Menu,
+        /// Ours, for egui, and the system's, for a native dialog's fields.
+        /// One of the two is in the bar.
+        edit_menu: Submenu,
+        system_edit: Submenu,
+        dialog_up: Cell<bool>,
         edit: Vec<(MenuId, EditAction)>,
         help: Vec<(MenuId, HelpItem)>,
         /// Check for Updates Automatically, kept to the stored switch.
@@ -112,6 +124,18 @@ mod mac {
                     &all,
                 ])
                 .ok()?;
+            let system_edit = Submenu::new("Edit", true);
+            system_edit
+                .append_items(&[
+                    &PredefinedMenuItem::undo(None),
+                    &PredefinedMenuItem::redo(None),
+                    &PredefinedMenuItem::separator(),
+                    &PredefinedMenuItem::cut(None),
+                    &PredefinedMenuItem::copy(None),
+                    &PredefinedMenuItem::paste(None),
+                    &PredefinedMenuItem::select_all(None),
+                ])
+                .ok()?;
             let window = Submenu::new("Window", true);
             window
                 .append_items(&[
@@ -157,11 +181,31 @@ mod mac {
                 (all.id().clone(), EditAction::SelectAll),
             ];
             Some(Self {
-                _menu: menu,
+                menu,
+                edit_menu,
+                system_edit,
+                dialog_up: Cell::new(false),
                 edit,
                 help,
                 automatic,
             })
+        }
+
+        /// Put the system's Edit menu in the bar while a native dialog is
+        /// up, so its shortcuts reach the field being typed in, and ours
+        /// back once it has gone.
+        pub fn for_dialog(&self, up: bool) {
+            if self.dialog_up.replace(up) == up {
+                return;
+            }
+            let (out, into) = if up {
+                (&self.edit_menu, &self.system_edit)
+            } else {
+                (&self.system_edit, &self.edit_menu)
+            };
+            // Only a menu that is not in the bar, or already is, fails.
+            let _ = self.menu.remove(out);
+            let _ = self.menu.insert(into, EDIT_POSITION);
         }
 
         /// Keep the switch to what is stored (it can change in the update

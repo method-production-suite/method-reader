@@ -285,6 +285,10 @@ impl App {
         let repaint = self.repaint.clone();
         self.dialog = Some((rx, after));
         self.dialog_up.store(true, Ordering::Relaxed);
+        #[cfg(target_os = "macos")]
+        if let Some(menus) = &self.menus {
+            menus.for_dialog(true);
+        }
         self.host.dialogs.open(
             ask,
             Box::new(move |picked| {
@@ -313,6 +317,10 @@ impl App {
         let now = self.now();
         self.dialogs.closed(&mut self.busy, now);
         self.dialog_up.store(false, Ordering::Relaxed);
+        #[cfg(target_os = "macos")]
+        if let Some(menus) = &self.menus {
+            menus.for_dialog(false);
+        }
         self.wakes.moving();
         match after {
             AfterDialog::Convert => convert::chosen(self, picked),
