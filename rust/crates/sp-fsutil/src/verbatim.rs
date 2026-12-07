@@ -56,8 +56,9 @@ fn plain_of(s: &str) -> Option<String> {
     parts.iter().all(|n| ordinary(n)).then_some(out)
 }
 
-/// A name the ordinary form reads as the same name.
-fn ordinary(name: &str) -> bool {
+/// A name the ordinary form reads as the same name: none of Windows' banned
+/// characters or reserved names, and no dot or space at its end.
+pub fn ordinary(name: &str) -> bool {
     if name.is_empty() || name == "." || name == ".." {
         return false;
     }

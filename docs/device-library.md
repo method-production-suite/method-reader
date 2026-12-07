@@ -77,10 +77,18 @@ from the library goes onto the reader under its script folder's name
 name (`Field Station-1a2b3c4d`) for a second script whose PDF has the same
 name, so the two never land on one file. Sides and lines in bold keep their
 ending (`Field Station-1a2b3c4d sides - MARA.epub`). A file chosen from
-outside the library keeps its own name. In the
-window, replacing is the send panel's own copy button for the script on
-screen (convert it again, then copy it), and an open list looks again after
-every send, so the new copy shows. A button that sends any book in the
+outside the library keeps its own name. Two library folders know nothing of
+each other, so a same-named script in each still lands on one file.
+
+A reader's drive refuses some characters a Mac or Linux file name may have
+(`: * ? " < > | \` and control characters). Each becomes a hyphen on the
+reader, dots and spaces at the end go, and a name Windows reserves
+(`con.azw3`) becomes `Script con.azw3`. The file in the library is not
+renamed.
+
+In the window, replacing is the send panel's own copy button for the script
+on screen (convert it again, then copy it), and an open list looks again
+after every send, so the new copy shows. A button that sends any book in the
 library from the list is not built: the window has no library list to pick
 from yet. Built on that recommendation, reversible.
 

@@ -204,8 +204,27 @@ pub fn in_script_folder(path: &str) -> bool {
 /// book this is its own name. A book in a script folder or its `sides`
 /// folder whose name starts with the PDF's has that start replaced; any
 /// other file (one from outside the library, or one a person renamed) keeps
-/// its own name.
+/// its own name, made one a reader can hold ([`on_any_reader`]).
 pub fn reader_file_name(file: &str) -> String {
+    on_any_reader(&script_file_name(file))
+}
+
+/// `name` as a reader's drive can hold it. Those drives (FAT, exFAT) refuse
+/// what Windows does, where a Mac or Linux PDF's name may have it: each such
+/// character becomes a hyphen.
+fn on_any_reader(name: &str) -> String {
+    let banned = |c: char| (c as u32) < 32 || "<>:\"/\\|?*".contains(c);
+    let name = name.replace(banned, "-");
+    let name = name.trim_end_matches([' ', '.']);
+    if sp_fsutil::verbatim::ordinary(name) {
+        name.to_owned()
+    } else {
+        // Empty, or a name Windows reserves ("con.azw3").
+        format!("Script {name}").trim_end().to_owned()
+    }
+}
+
+fn script_file_name(file: &str) -> String {
     let path = host::resolve(&[file]);
     let name = host::basename(&path);
     let parent = host::dirname(&path);
