@@ -585,7 +585,7 @@ at revision 45496d9288b063719ebeae4e0761273f7881b3d7 (the `rev =
 | semver | 1.0.28 | MIT OR Apache-2.0 | app | all | copyright its authors, see the crate (authors: David Tolnay) |
 | serde | 1.0.229 | MIT OR Apache-2.0 | CLI and app | all | copyright its authors, see the crate (authors: Erick Tryzelaar, David Tolnay) |
 | serde_core | 1.0.229 | MIT OR Apache-2.0 | CLI and app | all | copyright its authors, see the crate (authors: Erick Tryzelaar, David Tolnay) |
-| serde_json | 1.0.154 | MIT OR Apache-2.0 | CLI and app | all | copyright its authors, see the crate (its Cargo.toml names no authors) |
+| serde_json | 1.0.157 | MIT OR Apache-2.0 | CLI and app | all | copyright its authors, see the crate (its Cargo.toml names no authors) |
 | servo_arc | 0.5.0 | MIT OR Apache-2.0 | app | all | copyright its authors, see the crate (authors: The Servo Project Developers) |
 | sha2 | 0.11.1 | MIT OR Apache-2.0 | CLI and app | all | Copyright (c) 2006-2009 Graydon Hoare; Copyright (c) 2009-2013 Mozilla Foundation; Copyright (c) 2016 Artyom Pavlov; Copyright (c) 2016-2026 The RustCrypto Project Developers |
 | signal-hook-registry | 1.4.8 | MIT OR Apache-2.0 | app | Linux | Copyright (c) 2017 tokio-jsonrpc developers |
