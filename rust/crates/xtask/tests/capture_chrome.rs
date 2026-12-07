@@ -103,7 +103,14 @@ impl FakeChrome {
             "chrome"
         };
         let chrome = dir.join(name);
-        std::fs::copy(env!("CARGO_BIN_EXE_capture-fake-chrome"), &chrome).unwrap();
+        // A link, not a copy, where links are free: a program started while
+        // another test's new process still holds the copy open for writing
+        // is refused on Linux ("Text file busy").
+        let built = env!("CARGO_BIN_EXE_capture-fake-chrome");
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(built, &chrome).unwrap();
+        #[cfg(not(unix))]
+        std::fs::copy(built, &chrome).unwrap();
         std::fs::write(dir.join("port"), port.to_string()).unwrap();
         if die {
             std::fs::write(dir.join("die"), "").unwrap();

@@ -34,7 +34,7 @@ in the workspace forbids `unsafe` code.
   reasonable person would call small.
 - **Anything that causes a script to leave the machine without you asking.**
   Converting makes no network requests. Method Reader uses no network except
-  checking for updates, which you can turn off (on a Mac it fetches the
+  checking for updates, which you can turn off (it fetches the
   release's `latest.json` from GitHub, carrying only the app's name and
   version). Otherwise it reaches the network only when you ask it to: uploading to a docked reMarkable over USB (plain HTTP
   to the tablet's own web interface on the USB link), opening a

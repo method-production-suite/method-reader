@@ -15,6 +15,7 @@ use crate::model::device::{
     HEADS_UP_COPY, HEADS_UP_LATER, HEADS_UP_MS, heads_up_for, heads_up_line,
 };
 use crate::model::frame::{Surface, TabKey, rev_label, tab_presence, tab_step};
+use crate::model::help::WEBSITE;
 use crate::model::layout;
 use crate::model::motion;
 use crate::model::notes::{RELEASE, visible_sections};
@@ -121,6 +122,17 @@ impl UpdateState {
         host.updater.ready() && updates_possible(host.platform)
     }
 
+    /// Whether this copy says when a newer version is out, without
+    /// installing it (Windows and Linux).
+    fn announces(&self, host: &super::Host) -> bool {
+        host.updater.announces() && !updates_possible(host.platform)
+    }
+
+    /// Whether this copy checks for updates, whatever it then does.
+    pub fn checks(&self, host: &super::Host) -> bool {
+        self.usable(host) || self.announces(host)
+    }
+
     pub fn phase(&self) -> Option<&Phase> {
         self.flow.phase()
     }
@@ -128,14 +140,20 @@ impl UpdateState {
     /// At launch, once: what an earlier check found. The first quiet
     /// check waits for the schedule (two minutes).
     pub fn boot(&mut self, host: &mut super::Host) {
-        if !self.usable(host) {
+        if !self.checks(host) {
             return;
         }
         let remembered = remembered_offer(host.storage.as_ref(), RELEASE.version);
         if remembered.is_none() {
             u::forget_found(host.storage.as_mut());
         }
-        if self.flow.boot(remembered) {
+        if self.announces(host) {
+            // Whoever turned the checks off hears nothing.
+            if let Some(version) = remembered.filter(|_| self.automatic(host)) {
+                self.flow.announce(version);
+                self.heard();
+            }
+        } else if self.flow.boot(remembered) {
             self.heard();
         }
     }
@@ -155,8 +173,12 @@ impl UpdateState {
     /// consent is fresh); the next quiet check is then six hours away.
     pub fn set_automatic(&mut self, host: &mut super::Host, on: bool) {
         set_automatic(host.storage.as_mut(), on);
-        if on && self.usable(host) {
+        if on && self.checks(host) {
             self.check(host, false);
+        }
+        if !on && matches!(self.phase(), Some(Phase::Announced { .. })) {
+            self.flow.set_phase(None);
+            self.heard();
         }
     }
 
@@ -167,7 +189,7 @@ impl UpdateState {
             return;
         }
         let idle = self.checking.is_none() && self.preparing.is_none() && !self.flow.running();
-        if idle && self.usable(host) && self.automatic(host) {
+        if idle && self.checks(host) && self.automatic(host) {
             self.check(host, false);
         }
     }
@@ -216,6 +238,12 @@ impl UpdateState {
 
     fn answered(&mut self, host: &super::Host, outcome: CheckOutcome, manual: bool) {
         match &outcome {
+            CheckOutcome::Offer { version, .. } if self.announces(host) => {
+                // Turned off while a quiet check was out: say nothing.
+                if manual || self.automatic(host) {
+                    self.flow.announce(version.clone());
+                }
+            }
             // Already downloaded and waiting: it stays ready. Said again, so
             // the update sheet's line answers the person who asked.
             CheckOutcome::Offer { version, .. } if self.flow.is_ready(version) => {
@@ -698,8 +726,7 @@ fn sheet(app: &mut App, ui: &mut Ui, block: layout::Span, window: Vec2) {
             let label = update_button(ui, &t, &words, actionable);
             app.update.label_focused = label.has_focus();
             if label.clicked() && actionable {
-                let gate = app.busy.gate();
-                app.update.start(&app.host, gate);
+                start_update(app);
             }
         } else if std::mem::take(&mut app.update.label_focused) {
             // The label went while the keyboard stood on it: the page's
@@ -876,6 +903,17 @@ fn stamp_button(ui: &mut Ui, t: &Tokens, words: &str) -> egui::Response {
         .galley_with_override_text_color(rect.min, galley, ink);
     widgets::focus_ring(ui, t, &response, 3.0);
     response
+}
+
+/// A click on the label or the notes' button.
+fn start_update(app: &mut App) {
+    if matches!(app.update.phase(), Some(Phase::Announced { .. })) {
+        // Our own address, never one that came over the network.
+        app.host.open(WEBSITE);
+        return;
+    }
+    let gate = app.busy.gate();
+    app.update.start(&app.host, gate);
 }
 
 /// The update label: the stamp's type in the accent, a link's underline
@@ -1101,11 +1139,11 @@ pub(super) fn sheet_head(ui: &mut Ui, t: &Tokens, title: &str) -> bool {
 }
 
 /// The Updates block: in the release notes, and the whole of the sheet
-/// Help > Check for Updates… opens. False when this copy cannot update
-/// itself (and the block said where releases are instead).
+/// Help > Check for Updates… opens. False when this copy never
+/// checks (and the block said where releases are instead).
 pub(super) fn updates_block(app: &mut App, ui: &mut Ui, t: &Tokens) -> bool {
     ui.add_space(layout::SPACE[4]);
-    if !app.update.usable(&app.host) {
+    if !app.update.checks(&app.host) {
         widgets::caption(ui, t, u::NOT_HERE, false);
         return false;
     }
@@ -1145,8 +1183,7 @@ pub(super) fn updates_block(app: &mut App, ui: &mut Ui, t: &Tokens) -> bool {
     if let Some((words, disabled)) = view.install {
         let b = widgets::button(ui, t, Look::Brass, &words, !disabled);
         if b.clicked() {
-            let gate = app.busy.gate();
-            app.update.start(&app.host, gate);
+            start_update(app);
         }
     }
     true

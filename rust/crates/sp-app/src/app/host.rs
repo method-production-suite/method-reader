@@ -17,11 +17,28 @@ use crate::model::convert::Platform;
 use crate::model::update::{Found, MemoryStorage, Storage};
 use crate::model::update_flow::{Offer, RunOutcome};
 
-pub trait Dialogs {
+/// A native dialog to show.
+#[derive(Clone, Debug)]
+pub enum Ask {
     /// The open dialog, filtered to scripts (model::convert::SCRIPT_FILTER).
-    fn pick_screenplay(&self) -> Option<String>;
-    fn pick_folder(&self, start: &str) -> Option<String>;
-    fn save(&self, name: &str, filter: &(String, Vec<String>)) -> Option<String>;
+    Screenplay,
+    Folder {
+        start: String,
+    },
+    Save {
+        name: String,
+        filter: (String, Vec<String>),
+    },
+}
+
+/// Called once with what was picked, or None; from any thread.
+pub type DialogAnswer = Box<dyn FnOnce(Option<String>) + Send>;
+
+pub trait Dialogs {
+    /// Show `ask` and return at once. Never wait here: this is called while
+    /// the window draws, inside winit's event handler, and a dialog running
+    /// its own event loop there aborts the app on macOS.
+    fn open(&self, ask: Ask, answer: DialogAnswer);
 }
 
 pub trait Opener {
@@ -48,6 +65,11 @@ pub trait Speaker {
 pub trait Updater: Send + Sync {
     /// Whether this build can update itself at all.
     fn ready(&self) -> bool;
+    /// Whether a copy that can't update itself says when a newer version is
+    /// out (Windows and Linux).
+    fn announces(&self) -> bool {
+        false
+    }
     fn check(&self) -> Result<Option<Found>, String>;
     /// Download and verify, ahead of any click, the update the last check
     /// found, and keep it for [`Updater::install`], so "Update ready" means
@@ -157,28 +179,43 @@ impl Host {
 pub struct NativeDialogs;
 
 impl Dialogs for NativeDialogs {
-    fn pick_screenplay(&self) -> Option<String> {
-        let (name, extensions) = crate::model::convert::SCRIPT_FILTER;
-        rfd::FileDialog::new()
-            .add_filter(name, extensions)
-            .pick_file()
-            .map(|p| p.to_string_lossy().into_owned())
+    fn open(&self, ask: Ask, answer: DialogAnswer) {
+        // rfd shows a Mac's dialog, as a sheet, when its future is made, and
+        // that has to be on the main thread: queued, so it happens after
+        // winit's handler has returned.
+        #[cfg(target_os = "macos")]
+        dispatch2::DispatchQueue::main().exec_async(move || {
+            let picked = native_dialog(ask);
+            std::thread::spawn(move || answer(pollster::block_on(picked)));
+        });
+        #[cfg(not(target_os = "macos"))]
+        std::thread::spawn(move || answer(pollster::block_on(native_dialog(ask))));
     }
+}
 
-    fn pick_folder(&self, start: &str) -> Option<String> {
-        rfd::FileDialog::new()
-            .set_directory(start)
-            .pick_folder()
-            .map(|p| p.to_string_lossy().into_owned())
-    }
-
-    fn save(&self, name: &str, filter: &(String, Vec<String>)) -> Option<String> {
-        let exts: Vec<&str> = filter.1.iter().map(String::as_str).collect();
-        rfd::FileDialog::new()
-            .set_file_name(name)
-            .add_filter(&filter.0, &exts)
-            .save_file()
-            .map(|p| p.to_string_lossy().into_owned())
+fn native_dialog(
+    ask: Ask,
+) -> std::pin::Pin<Box<dyn std::future::Future<Output = Option<String>> + Send>> {
+    let dialog = rfd::AsyncFileDialog::new();
+    let path = |f: rfd::FileHandle| f.path().to_string_lossy().into_owned();
+    // Each future is made here, not inside the async block: see `open`.
+    match ask {
+        Ask::Screenplay => {
+            let (name, extensions) = crate::model::convert::SCRIPT_FILTER;
+            let picked = dialog.add_filter(name, extensions).pick_file();
+            Box::pin(async move { picked.await.map(path) })
+        }
+        Ask::Folder { start } => {
+            let picked = dialog.set_directory(start).pick_folder();
+            Box::pin(async move { picked.await.map(path) })
+        }
+        Ask::Save { name, filter } => {
+            let picked = dialog
+                .set_file_name(name)
+                .add_filter(filter.0, &filter.1)
+                .save_file();
+            Box::pin(async move { picked.await.map(path) })
+        }
     }
 }
 
@@ -423,6 +460,19 @@ fn check_now() -> Result<Option<method_update::Update>, String> {
     method_update::check(&config(), &current).map_err(|e| e.to_string())
 }
 
+/// The same question on Windows and Linux: only the version is read, and
+/// nothing is downloaded.
+fn newer_now() -> Result<Option<Found>, String> {
+    let current = method_update::manifest::parse_version(env!("CARGO_PKG_VERSION"))?;
+    let newer =
+        method_update::transport::newer_version(&config(), &current).map_err(|e| e.to_string())?;
+    Ok(newer.map(|version| Found {
+        version: version.to_string(),
+        current_version: current.to_string(),
+        body: None,
+    }))
+}
+
 fn config() -> method_update::Config {
     sp_update_config::update_config().transport(Some(method_update::Installer::App))
 }
@@ -523,7 +573,13 @@ impl Updater for ManifestUpdater {
     fn ready(&self) -> bool {
         self.bundle.is_some()
     }
+    fn announces(&self) -> bool {
+        !cfg!(target_os = "macos")
+    }
     fn check(&self) -> Result<Option<Found>, String> {
+        if self.announces() {
+            return newer_now();
+        }
         let found = admit(&self.high_water, check_now()?)?;
         *self.last.lock().unwrap_or_else(|e| e.into_inner()) = found.clone();
         Ok(found.map(|u| Found {
@@ -715,10 +771,29 @@ pub struct FakeDialogs {
     pub asked: Arc<Mutex<Vec<String>>>,
     /// Each Save box's filter: the type's name and its extensions.
     pub filters: Arc<Mutex<Vec<SaveFilter>>>,
+    /// Set, a dialog stays up until [`FakeDialogs::close`].
+    pub stays_open: Arc<AtomicBool>,
+    up: Arc<Mutex<Option<DialogAnswer>>>,
 }
 
 #[cfg(any(test, feature = "fakes"))]
 impl FakeDialogs {
+    /// The dialog that is up closes with `picked`.
+    pub fn close(&self, picked: Option<&str>) {
+        let answer = self
+            .up
+            .lock()
+            .expect("fake")
+            .take()
+            .expect("a dialog is up");
+        answer(picked.map(str::to_string));
+    }
+
+    /// The dialog that is up goes without an answer.
+    pub fn die(&self) {
+        drop(self.up.lock().expect("fake").take());
+    }
+
     fn next(&self, what: String) -> Option<String> {
         self.asked.lock().expect("fake").push(what);
         let mut answers = self.answers.lock().expect("fake");
@@ -732,15 +807,21 @@ impl FakeDialogs {
 
 #[cfg(any(test, feature = "fakes"))]
 impl Dialogs for FakeDialogs {
-    fn pick_screenplay(&self) -> Option<String> {
-        self.next("open".into())
-    }
-    fn pick_folder(&self, start: &str) -> Option<String> {
-        self.next(format!("folder {start}"))
-    }
-    fn save(&self, name: &str, filter: &(String, Vec<String>)) -> Option<String> {
-        self.filters.lock().expect("fake").push(filter.clone());
-        self.next(format!("save {name}"))
+    fn open(&self, ask: Ask, answer: DialogAnswer) {
+        let what = match ask {
+            Ask::Screenplay => "open".into(),
+            Ask::Folder { start } => format!("folder {start}"),
+            Ask::Save { name, filter } => {
+                self.filters.lock().expect("fake").push(filter);
+                format!("save {name}")
+            }
+        };
+        if self.stays_open.load(Ordering::Relaxed) {
+            self.asked.lock().expect("fake").push(what);
+            *self.up.lock().expect("fake") = Some(answer);
+        } else {
+            answer(self.next(what));
+        }
     }
 }
 
@@ -788,6 +869,7 @@ impl Poster for FakePoster {
 #[cfg(any(test, feature = "fakes"))]
 pub struct FakeUpdater {
     pub ready: bool,
+    pub announces: bool,
     pub found: Result<Option<Found>, String>,
     pub can_restart: bool,
     pub quiet: std::time::Duration,
@@ -805,6 +887,7 @@ impl Default for FakeUpdater {
     fn default() -> Self {
         Self {
             ready: true,
+            announces: false,
             found: Ok(None),
             can_restart: true,
             quiet: ENGINE_QUIET,
@@ -877,6 +960,9 @@ fn fake_update(f: Found) -> method_update::Update {
 
 #[cfg(any(test, feature = "fakes"))]
 impl Updater for FakeUpdater {
+    fn announces(&self) -> bool {
+        self.announces
+    }
     fn ready(&self) -> bool {
         self.ready
     }

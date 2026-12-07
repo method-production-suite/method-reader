@@ -527,7 +527,8 @@ fn the_readme_says_plainly_what_the_update_check_sends_and_how_to_turn_it_off() 
         "## Your script stays on your machine",
     ));
     assert!(section.contains("no network except checking for updates, which you can turn off"));
-    assert!(section.contains("two minutes after the window opens and every six hours"));
+    assert!(section.contains("Two minutes after the window opens and every six hours"));
+    assert!(section.contains("On Windows and Linux it downloads nothing"));
     assert!(section.contains("`latest.json`"));
     assert!(section.contains("carries the app's name and version"));
     assert!(section.contains("nothing about your scripts"));

@@ -11,10 +11,11 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use egui::{Id, Rect, Role, Sense, Ui, Vec2, WidgetInfo, accesskit};
 use serde_json::{Value, json};
 
+use super::host::Ask;
 use super::widgets::{self, Look};
-use super::{App, Purpose as AppPurpose, SendResult, convert};
+use super::{AfterDialog, App, Purpose as AppPurpose, SendResult, convert};
 use crate::engine::{Reply, Request};
-use crate::model::convert::{reveal_failure_message, reveal_saved_label};
+use crate::model::convert::{Script, reveal_failure_message, reveal_saved_label};
 use crate::model::device::{
     self as d, Eject, WayItem, cards_for, copied_state, eject_is_beta, eject_label, eject_outcome,
     eject_still_there, fold_unplugged, kindle_session, offer_for, save_rows, save_turn,
@@ -50,6 +51,15 @@ pub enum Mode {
     Cards,
     Calm,
     Missing,
+}
+
+/// What a Save dialog is open for.
+#[derive(Debug)]
+pub struct Save {
+    script: Script,
+    book: String,
+    kind: &'static str,
+    era: u64,
 }
 
 #[derive(Clone, Debug)]
@@ -778,21 +788,36 @@ fn save_dialog_then_export(app: &mut App, kind: &'static str) {
     let Some(b) = script.epub_path.clone() else {
         return;
     };
-    let era = app.panel.era;
     let label = d::SAVE_TYPES
         .iter()
         .find(|t| t.kind == kind)
         .map(|t| t.label);
-    if !app.dialogs.try_open(&mut app.busy) {
+    let ask = Ask::Save {
+        name: save_name_for(&b, kind),
+        filter: save_filter_for(kind, label),
+    };
+    let era = app.panel.era;
+    let save = Save {
+        script,
+        book: b,
+        kind,
+        era,
+    };
+    if !app.ask(ask, AfterDialog::Save(Box::new(save))) {
         finish(app, false, era);
-        return;
     }
-    let out = app
-        .host
-        .dialogs
-        .save(&save_name_for(&b, kind), &save_filter_for(kind, label));
-    let now = app.now();
-    app.dialogs.closed(&mut app.busy, now);
+}
+
+/// The Save dialog closed. The save is of the script it opened for, even if
+/// a conversion that was running has put another on screen since (`era`).
+pub fn save_picked(app: &mut App, save: Save, out: Option<String>) {
+    let Save {
+        script,
+        book: b,
+        kind,
+        era,
+    } = save;
+    let on_screen = era == app.panel.era;
     let Some(out) = out else {
         finish(app, false, era);
         return;
@@ -811,18 +836,20 @@ fn save_dialog_then_export(app: &mut App, kind: &'static str) {
                 .kindle
                 .as_ref()
                 .is_some_and(|f| f.extension == kind);
-        let tracked = !same || r::may_build(app.panel.kindle.as_ref());
+        let tracked = on_screen && (!same || r::may_build(app.panel.kindle.as_ref()));
         // A build speaks through its own line and bar; a file already
         // built is only copied, and says so.
-        say(
-            app,
-            if tracked {
-                Status::default()
-            } else {
-                Status::working(r::SAVING)
-            },
-            None,
-        );
+        if on_screen {
+            say(
+                app,
+                if tracked {
+                    Status::default()
+                } else {
+                    Status::working(r::SAVING)
+                },
+                None,
+            );
+        }
         if tracked {
             let file = if same { app.panel.kindle.clone() } else { None };
             track(app, &b, file.as_ref(), Some(kind.into()));
@@ -839,7 +866,9 @@ fn save_dialog_then_export(app: &mut App, kind: &'static str) {
             }),
         );
     } else {
-        say(app, Status::working(r::SAVING), None);
+        if on_screen {
+            say(app, Status::working(r::SAVING), None);
+        }
         app.on_book(
             &b,
             "copy",

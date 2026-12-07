@@ -248,6 +248,11 @@ pub enum Phase {
     Installed {
         version: String,
     },
+    /// Windows and Linux: a newer version is out, to download from the
+    /// website. Nothing here installs it.
+    Announced {
+        version: String,
+    },
 }
 
 impl Phase {
@@ -260,7 +265,8 @@ impl Phase {
             | Phase::Waiting { version }
             | Phase::Stalled { version }
             | Phase::Restarting { version }
-            | Phase::Installed { version } => Some(version),
+            | Phase::Installed { version }
+            | Phase::Announced { version } => Some(version),
             Phase::Failed { version, .. } => version.as_deref(),
         }
     }
@@ -273,6 +279,10 @@ pub const READY_BUTTON: &str = "Restart to update";
 
 pub fn installed_line(version: &str) -> String {
     format!("Update installed. Quit and reopen Method Reader to use {version}.")
+}
+
+fn available_line(version: &str) -> String {
+    format!("Method Reader {version} is available")
 }
 
 /// The words beside the stamp, or None.
@@ -295,6 +305,7 @@ pub fn update_label(phase: Option<&Phase>) -> Option<String> {
         Phase::Restarting { .. } => "Restarting…".into(),
         Phase::Failed { .. } => "Update failed. Try again".into(),
         Phase::Installed { version } => installed_line(version),
+        Phase::Announced { version } => available_line(version),
     })
 }
 
@@ -302,7 +313,12 @@ pub fn update_label(phase: Option<&Phase>) -> Option<String> {
 pub fn label_actionable(phase: Option<&Phase>) -> bool {
     match phase {
         Some(Phase::Offer { retrying, .. }) => !retrying,
-        Some(Phase::Ready { .. } | Phase::Failed { .. } | Phase::Stalled { .. }) => true,
+        Some(
+            Phase::Ready { .. }
+            | Phase::Failed { .. }
+            | Phase::Stalled { .. }
+            | Phase::Announced { .. },
+        ) => true,
         _ => false,
     }
 }
@@ -425,6 +441,14 @@ pub fn notes_view(phase: Option<&Phase>, drawn: &Drawn, running: &str) -> NotesV
             check_disabled: false,
         };
     }
+    if let Phase::Announced { version } = phase {
+        return NotesView {
+            say: Some(format!("{}.", available_line(version))),
+            body: None,
+            install: Some((DOWNLOAD_BUTTON.into(), false)),
+            check_disabled: false,
+        };
+    }
     if let Phase::Offer { version, body, .. } = phase {
         return NotesView {
             say: Some(format!("Method Reader {version} is available.")),
@@ -482,6 +506,8 @@ pub const AUTO_ON: &str =
     "Method Reader will check two minutes after it opens and every six hours.";
 pub const AUTO_OFF: &str =
     "Method Reader will not check on its own. Check for Updates still checks once.";
+/// Opens the website, where a copy that only announces is replaced by hand.
+pub const DOWNLOAD_BUTTON: &str = "Download";
 pub const CHECK_BUTTON: &str = "Check for updates";
 /// The Help menu's item.
 pub const CHECK_MENU: &str = "Check for Updates…";

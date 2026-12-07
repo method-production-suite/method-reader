@@ -1272,7 +1272,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d045de693cb712d0b22c6a64be5b953f67b3ce00ab5ad3dd5d8b441886ab8e1a"
 dependencies = [
  "quote",
- "syn 2.0.119",
+ "syn 3.0.6",
 ]
 
 [[package]]
@@ -3318,7 +3318,7 @@ dependencies = [
 [[package]]
 name = "method-update"
 version = "0.1.0"
-source = "git+https://github.com/method-production-suite/method-libs?rev=fa7d430e17b56f0776b9bb64396cdc90e251230f#fa7d430e17b56f0776b9bb64396cdc90e251230f"
+source = "git+https://github.com/method-production-suite/method-libs?rev=02d8dac9a8c2049d576b310fcc85ace5cb80a3b1#02d8dac9a8c2049d576b310fcc85ace5cb80a3b1"
 dependencies = [
  "base64",
  "flate2",
@@ -5231,9 +5231,9 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.154"
+version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6"
+checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
  "foldhash 0.2.0",
  "indexmap",
@@ -5569,6 +5569,7 @@ dependencies = [
  "blitz-traits",
  "cpal",
  "data-url",
+ "dispatch2",
  "eframe",
  "egui",
  "egui_kittest",
@@ -5577,6 +5578,7 @@ dependencies = [
  "muda",
  "mundy",
  "parley",
+ "pollster",
  "rfd",
  "serde_json",
  "sha2 0.11.1",
