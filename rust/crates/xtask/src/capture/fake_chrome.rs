@@ -4,7 +4,7 @@
 //! DevToolsActivePort into the --user-data-dir it was given, naming the
 //! port of the test's fake DevTools server, then waits to be stopped.
 //!
-//! The test copies this binary into a temp folder and puts two things
+//! The test links (or copies) this binary into a temp folder and puts two things
 //! beside it: `port`, holding the fake server's port, and, for a Chrome
 //! that cannot start, `die`, which makes it exit 3 at once. Either way it
 //! first writes `profile` there, the --user-data-dir it was given, so the
@@ -14,9 +14,11 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
-    let here = std::env::current_exe()
-        .ok()
-        .and_then(|p| p.parent().map(PathBuf::from))
+    // The path it was started by, not current_exe(), which on Linux is the
+    // file a link points at.
+    let here = std::env::args_os()
+        .next()
+        .and_then(|p| PathBuf::from(p).parent().map(PathBuf::from))
         .unwrap_or_default();
     let profile = std::env::args()
         .find_map(|a| a.strip_prefix("--user-data-dir=").map(PathBuf::from))

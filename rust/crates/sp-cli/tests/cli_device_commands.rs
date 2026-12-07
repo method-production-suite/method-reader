@@ -171,10 +171,7 @@ fn a_library_book_takes_its_script_folder_s_name_on_the_reader() {
     let (sb, volume) = with_kindle();
     sb.write(
         "lib/Field Station-1a2b3c4d/source.json",
-        format!(
-            "{{\n  \"source\": \"{}\"\n}}\n",
-            sb.p("b/Field Station.pdf")
-        ),
+        json!({ "source": sb.p("b/Field Station.pdf") }).to_string(),
     );
     let file = book_at(&sb, "lib/Field Station-1a2b3c4d/Field Station.azw3");
     let ran = sb.run(&["send", &file, "--json"]);
