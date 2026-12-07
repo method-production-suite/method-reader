@@ -26,14 +26,11 @@ Release go-aheads:
   the zip fix (9.0.5). Its crate-age exceptions (the zip advisory, and
   clipboard-win 5.4.3 for v1.1.0 alone) have both come out, each crate
   now being 14 days old.
-- **The next release waits on the owner's hand test** (2026-11-20). Main
-  now carries the hardened updater (method-update fa7d430: the code
-  signature check before a swap, rollback protection, and an
-  administrator's install owned by root), minisign 0.10, the release
-  environment for the signing secrets, and hayro 0.9 with zip 9.3. No tag
-  on it until the administrator update has been run once by hand against a
-  real signed app; MOrg is arranging that with the owner on Launcher. The
-  rehearsal on d2be0ab passed every job a rehearsal runs.
+- **The next release waits on the owner's yes.** The
+  administrator update, which used to hold it up, was run by hand on
+  2026-11-20 against a real signed app, with method-update fa7d430, and
+  passed. That run began from a downloaded archive, so it did not cover the
+  download's own minisign check.
 - **1.2.1: released** (2026-11-20, on the owner's yes). The Library tab on
   a Mac opened from Finder or the Dock (#156), and the report table's word
   breaks. Its draft passed every check before it was published.
@@ -172,6 +169,9 @@ Tests that need a device (hands only; everything else is automated):
      and DELACROIX's lines in bold, and send each with Send to e-reader. On
      the Kindle, check the sides hold only their scenes and the bold shows,
      in both the AZW3 and the KFX if you have that set up.
+   - **Two scripts with one name:** convert two PDFs with the same name
+     from two folders, and send both to one reader. Both should be there,
+     the second with a short code after its name.
    - **A Kobo, a tolino, a reMarkable:** send Field Station and report
      either way (issues #26, #27, #28).
    - **The Mac after 1.0.0 arrives:** the app in Applications should be
@@ -275,17 +275,14 @@ In order. Each is one small pull request.
   pdf.js 6.3.289 on purpose, so its numbers stay what the parser was tuned
   on, but the libraries that read untrusted PDFs and images are kept current
   under the 14-day crate-age check and `cargo deny`.
-- **The suite's shared libraries, weighed against Method Reader's own**
-  (2026-12-05). The suite now takes general plumbing from craft-libs at
-  one pinned commit. Each of these is compared with the code Method Reader
-  already has, on the committed fixtures and the real-script corpus, and
-  swapped in only where it is better: craft-pdf's reader (hayro, which
-  sp-pdf already reads files with) for PDF to script, craft-epub against
-  sp-epub's writer, craft-zip against the zip handling in sp-epub and
-  sp-azw3, and craft-sniff against how a dropped file's type is told.
+- **Other people's libraries, weighed against Method Reader's own**
+  (2026-12-05), for reading PDFs, writing EPUBs, zip files and telling a
+  dropped file's type. Popular, maintained crates count, as do the suite's
+  shared libraries and code of our own. The code that works now stays unless
+  another is better on the committed fixtures and the real-script corpus.
   sp-pdf keeps reproducing pdf.js, whatever reads the file underneath, and
   the AZW3 writer (sp-azw3, GPL) stays here. The findings, crate by crate,
-  go to the suite before any swap.
+  go to the suite before any swap. After the next release.
 
 ## Next
 
