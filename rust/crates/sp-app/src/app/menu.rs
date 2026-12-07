@@ -179,9 +179,13 @@ mod mac {
 
         /// Pass every Edit item chosen since the last frame on to egui, and
         /// hand back the Help items chosen, for the window to act on.
-        pub fn pump(&self, ctx: &egui::Context) -> Vec<HelpItem> {
+        /// With `ignore` (a dialog is up), they are dropped instead.
+        pub fn pump(&self, ctx: &egui::Context, ignore: bool) -> Vec<HelpItem> {
             let mut chosen = Vec::new();
             while let Ok(event) = MenuEvent::receiver().try_recv() {
+                if ignore {
+                    continue;
+                }
                 if let Some((_, item)) = self.help.iter().find(|(id, _)| *id == event.id) {
                     chosen.push(*item);
                     continue;
