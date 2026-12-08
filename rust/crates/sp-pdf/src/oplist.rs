@@ -128,6 +128,8 @@ pub struct OpListBuilder<'x, 'p> {
     obj_counter: u32,
     regional: HashMap<Ref, CachedImage>,
     pub ops: Vec<PageOp>,
+    /// How many of `ops` have been paid for.
+    paid: usize,
     pub failed: bool,
 }
 
@@ -312,6 +314,7 @@ impl<'x, 'p> OpListBuilder<'x, 'p> {
             obj_counter: 0,
             regional: HashMap::new(),
             ops: Vec::new(),
+            paid: 0,
             failed: false,
         }
     }
@@ -337,6 +340,9 @@ impl<'x, 'p> OpListBuilder<'x, 'p> {
 
     fn annotation(&mut self, dict: &Rc<Dict>) {
         let xref = self.xref;
+        if !xref.spend(256) {
+            return;
+        }
         let subtype = xref.get(dict, "Subtype").name().map(str::to_string);
         if subtype.as_deref() == Some("Widget") {
             // Under ENABLE_FORMS every widget but a signature is drawn by
@@ -425,6 +431,9 @@ impl<'x, 'p> OpListBuilder<'x, 'p> {
         initial: EvalState,
         seen: &HashSet<Ref>,
     ) {
+        if !self.xref.spend(crate::obj::RUN_COST + content.len() as u64) {
+            return;
+        }
         let mut frame = Frame {
             state: initial,
             stack: Vec::new(),
@@ -469,7 +478,22 @@ impl<'x, 'p> OpListBuilder<'x, 'p> {
     ) -> Result<(), Stop> {
         let xref = self.xref;
         let mut pre = Preprocessor::new(content).map_err(|_| Stop)?;
+        let mut images_paid = 0;
         loop {
+            // A pattern's operators are dropped, so there may be fewer now.
+            let new = self.ops.len().saturating_sub(self.paid);
+            self.paid = self.ops.len();
+            if new > 0 {
+                xref.spend((new * size_of::<PageOp>()) as u64);
+            }
+            let images = pre.parser.inline_image_cost;
+            if images > images_paid {
+                xref.spend(images - images_paid);
+                images_paid = images;
+            }
+            if xref.must_stop(frame.stack.len()) {
+                return Err(Stop);
+            }
             let operation = match pre.read(frame) {
                 Ok(Some(o)) => o,
                 Ok(None) => break,
@@ -553,12 +577,7 @@ impl<'x, 'p> OpListBuilder<'x, 'p> {
                     let Some(Obj::Stream(s)) = args.first() else {
                         continue;
                     };
-                    let key = pre
-                        .parser
-                        .inline_keys
-                        .iter()
-                        .find(|(p, _)| *p == Rc::as_ptr(s))
-                        .map(|(_, k)| k.clone());
+                    let key = pre.parser.inline_keys.get(&Rc::as_ptr(s)).cloned();
                     if let Some(k) = &key
                         && let Some(c) = local_images.get(k).cloned()
                     {
@@ -582,8 +601,7 @@ impl<'x, 'p> OpListBuilder<'x, 'p> {
                     };
                     let chars = str_chars(args.first());
                     let text: String = font
-                        .chars_to_glyphs(&chars)
-                        .into_iter()
+                        .chars_to_glyphs(xref, &chars)
                         .map(|g| g.unicode)
                         .collect();
                     self.ops.push(PageOp::ShowText { text });
@@ -598,7 +616,7 @@ impl<'x, 'p> OpListBuilder<'x, 'p> {
                             for item in a.iter() {
                                 if let Obj::Str(s) = item {
                                     let chars: Vec<u16> = s.iter().map(|&b| b as u16).collect();
-                                    for g in font.chars_to_glyphs(&chars) {
+                                    for g in font.chars_to_glyphs(xref, &chars) {
                                         text.push_str(&g.unicode);
                                     }
                                 }
@@ -607,7 +625,7 @@ impl<'x, 'p> OpListBuilder<'x, 'p> {
                         Some(Obj::Str(s)) => {
                             // Iterating a string yields one-char strings.
                             for &b in s.iter() {
-                                for g in font.chars_to_glyphs(&[b as u16]) {
+                                for g in font.chars_to_glyphs(xref, &[b as u16]) {
                                     text.push_str(&g.unicode);
                                 }
                             }
@@ -622,8 +640,7 @@ impl<'x, 'p> OpListBuilder<'x, 'p> {
                     };
                     let chars = str_chars(args.first());
                     let text: String = font
-                        .chars_to_glyphs(&chars)
-                        .into_iter()
+                        .chars_to_glyphs(xref, &chars)
                         .map(|g| g.unicode)
                         .collect();
                     self.ops.push(PageOp::ShowText { text });
@@ -635,8 +652,7 @@ impl<'x, 'p> OpListBuilder<'x, 'p> {
                     // args.shift() twice, then args[0]: the third operand.
                     let chars = str_chars(args.get(2));
                     let text: String = font
-                        .chars_to_glyphs(&chars)
-                        .into_iter()
+                        .chars_to_glyphs(xref, &chars)
                         .map(|g| g.unicode)
                         .collect();
                     self.ops.push(PageOp::ShowText { text });
@@ -830,6 +846,13 @@ impl<'x, 'p> OpListBuilder<'x, 'p> {
                 // it for the ids, fonts and images it registers, and drop
                 // the operators.
                 let Some(s) = stream else { return };
+                // A pattern may select itself, or another that selects it:
+                // the same two stops a form has (`build_form`).
+                if dict.obj_id.is_some_and(|id| seen.contains(&id)) || seen.len() > 64 {
+                    return;
+                }
+                let mut seen2 = seen.clone();
+                seen2.extend(dict.obj_id);
                 let Some(bytes) = xref.stream_bytes(&s) else {
                     return;
                 };
@@ -841,7 +864,7 @@ impl<'x, 'p> OpListBuilder<'x, 'p> {
                     cur_y: 0.0,
                     fill_pattern: false,
                 };
-                self.run(&bytes, &res, st, seen);
+                self.run(&bytes, &res, st, &seen2);
                 self.ops = saved;
             }
             Some(2.0) => {
@@ -867,6 +890,9 @@ impl<'x, 'p> OpListBuilder<'x, 'p> {
         let Some(ext) = ext.dict() else { return };
         let gs = xref.get(ext, name);
         let Some(gs) = gs.dict() else { return };
+        if !xref.spend(gs.entries.len() as u64 * 16) {
+            return;
+        }
         for (key, raw) in &gs.entries {
             let value = xref.resolve(raw);
             match &**key {
@@ -1039,7 +1065,11 @@ fn single_opaque_pixel(xref: &XRef<'_>, s: &Stream) -> bool {
         Some(a) => a.first().and_then(|o| xref.resolve(o).num()).unwrap_or(0.0) > 0.0,
         None => false,
     };
+    if xref.must_stop(0) {
+        return false;
+    }
     let data = crate::images::stream_data(xref, s).unwrap_or_default();
+    xref.spend(data.len() as u64);
     // imgArray[0] & 1 compared with inverseDecode: pdf.js tests the low bit
     // after reading one byte of the 1-bit row.
     let bit = data.first().map(|b| b & 128 != 0).unwrap_or(false);
@@ -1070,6 +1100,7 @@ fn merge_resources(xref: &XRef<'_>, pattern_dict: &Dict, resources: &Rc<Dict>) -
     let Some(own) = own.dict() else {
         return resources.clone();
     };
+    xref.spend((own.entries.len() + resources.entries.len()) as u64 * 64);
     let mut out = Dict::default();
     for d in [own.as_ref(), resources.as_ref()] {
         for (k, v) in &d.entries {

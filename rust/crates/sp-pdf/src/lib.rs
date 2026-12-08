@@ -95,9 +95,14 @@ impl Document {
     /// the way pdf.js shares them (and named by the page that first used
     /// them).
     pub fn reader(&self) -> Reader<'_> {
+        self.reader_within(obj::READ_TIME)
+    }
+
+    /// [`Self::reader`], with this long to read the pages.
+    pub fn reader_within(&self, time: std::time::Duration) -> Reader<'_> {
         Reader {
             pdf: &self.pdf,
-            xref: XRef::new(&self.pdf),
+            xref: XRef::within(&self.pdf, time),
             state: DocState {
                 fonts: FontLoader::new(),
                 global_images: GlobalImages::default(),
@@ -134,6 +139,23 @@ impl Reader<'_> {
         read_page(&self.xref, &mut self.state, dict, index)
     }
 
+    /// Whether one of this crate's limits has left part of what was read so
+    /// far unread. Nothing else says so: the text or picture is only missing
+    /// or wrong.
+    pub fn limit_hit(&self) -> bool {
+        self.xref.limit_hit()
+    }
+
+    /// What the document's pages have spent of [`obj::WORK_BUDGET`].
+    pub fn work_spent(&self) -> u64 {
+        self.xref.work_spent()
+    }
+
+    /// What the document's CMaps have spent of [`cmap::CMAP_BUDGET`].
+    pub fn cmap_spent(&self) -> u64 {
+        self.xref.cmap_spent()
+    }
+
     /// The pixels behind a `paintImageXObject` id, decoded the way pdf.js
     /// decodes them; `None` where pdf.js's would be missing or null.
     pub fn image(&self, obj_id: &str) -> Option<PdfImage> {
@@ -143,6 +165,19 @@ impl Reader<'_> {
 }
 
 fn read_page(xref: &XRef<'_>, state: &mut DocState, dict: Rc<obj::Dict>, index: usize) -> PageData {
+    if xref.must_stop(0) {
+        let view = page::LETTER_SIZE_MEDIABOX;
+        return PageData {
+            page_num: index + 1,
+            width: view[2],
+            height: view[3],
+            view,
+            rotate: 0,
+            items: Vec::new(),
+            fonts: BTreeMap::new(),
+            ops: Some(Vec::new()),
+        };
+    }
     let info = page::page_info(xref, dict);
     let (content, content_dict) = page::content_bytes(xref, &info.dict);
     let resources = page::merged_resources(xref, content_dict.as_ref(), &info.resources);
@@ -151,11 +186,12 @@ fn read_page(xref: &XRef<'_>, state: &mut DocState, dict: Rc<obj::Dict>, index: 
         fonts: &mut state.fonts,
         view_box: info.view,
         items: Vec::new(),
+        paid: 0,
     };
     ex.run(&content, &resources, None, &HashSet::new());
     let items = ex.items;
     let annots: Vec<Rc<obj::Dict>> = match xref.get(&info.dict, "Annots") {
-        Obj::Array(a) => a
+        Obj::Array(a) if xref.spend(a.len() as u64 * 16) => a
             .iter()
             .filter_map(|o| xref.resolve(o).dict().cloned())
             .collect(),

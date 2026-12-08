@@ -1,0 +1,49 @@
+# Fuzzing for sp-pdf, which reads files from strangers. Not part of the
+# workspace: it needs a nightly compiler and cargo-fuzz. See README.md.
+[package]
+name = "fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+sp-parser = { path = "../crates/sp-parser" }
+sp-pdf = { path = "../crates/sp-pdf" }
+
+# As in the workspace: a fuzzer of some other PDF reader would prove nothing.
+[patch.crates-io]
+hayro-syntax = { path = "../vendor/hayro-syntax" }
+
+[[bin]]
+name = "document"
+path = "fuzz_targets/document.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "content"
+path = "fuzz_targets/content.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "cmap"
+path = "fuzz_targets/cmap.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "jpeg"
+path = "fuzz_targets/jpeg.rs"
+test = false
+doc = false
+bench = false

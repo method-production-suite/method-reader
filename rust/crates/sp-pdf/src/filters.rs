@@ -6,6 +6,8 @@
 //! _stream.js` (Mozilla Foundation, Apache License 2.0); inflate itself is
 //! miniz_oxide.
 
+use hayro_syntax::limits::MAX_STREAM;
+
 use crate::images::ImageError;
 use crate::obj::{Dict, Obj, XRef};
 
@@ -37,11 +39,11 @@ pub fn decode_chain(
                     .as_ref()
                     .map(|p| xref.get(p, "EarlyChange").num().unwrap_or(1.0))
                     .unwrap_or(1.0);
-                predict(xref, lzw(&data, early != 0.0), params.as_deref())?
+                predict(xref, lzw(&data, early != 0.0)?, params.as_deref())?
             }
             "ASCIIHexDecode" | "AHx" => ascii_hex(&data),
-            "ASCII85Decode" | "A85" => ascii85(&data),
-            "RunLengthDecode" | "RL" => run_length(&data),
+            "ASCII85Decode" | "A85" => ascii85(&data)?,
+            "RunLengthDecode" | "RL" => run_length(&data)?,
             // An unsupported filter is passed through by pdf.js with a
             // warning.
             _ => data,
@@ -51,7 +53,7 @@ pub fn decode_chain(
 }
 
 fn inflate(data: &[u8]) -> Result<Vec<u8>, ImageError> {
-    match miniz_oxide::inflate::decompress_to_vec_zlib(data) {
+    match miniz_oxide::inflate::decompress_to_vec_zlib_with_limit(data, MAX_STREAM) {
         Ok(v) => Ok(v),
         Err(e) => {
             // A stream that simply ends early still yields what it had.
@@ -79,8 +81,14 @@ fn predict(xref: &XRef<'_>, data: Vec<u8>, params: Option<&Dict>) -> Result<Vec<
     let colors = xref.get(p, "Colors").num().unwrap_or(1.0) as usize;
     let bits = xref.get(p, "BitsPerComponent").num().unwrap_or(8.0) as usize;
     let columns = xref.get(p, "Columns").num().unwrap_or(1.0) as usize;
-    let pix_bytes = (colors * bits).div_ceil(8);
-    let row_bytes = (columns * colors * bits).div_ceil(8);
+    let pixel_bits = colors.saturating_mul(bits);
+    let pix_bytes = pixel_bits.div_ceil(8);
+    // A row longer than the data is the one row, and only what there is of it
+    // is used: the buffers need not be the length the file says.
+    let row_bytes = columns
+        .saturating_mul(pixel_bits)
+        .div_ceil(8)
+        .min(data.len().max(1));
     if row_bytes == 0 {
         return Ok(Vec::new());
     }
@@ -173,7 +181,7 @@ fn predict(xref: &XRef<'_>, data: Vec<u8>, params: Option<&Dict>) -> Result<Vec<
     Ok(out)
 }
 
-fn lzw(data: &[u8], early_change: bool) -> Vec<u8> {
+fn lzw(data: &[u8], early_change: bool) -> Result<Vec<u8>, ImageError> {
     let mut out = Vec::new();
     let mut dict: Vec<Vec<u8>> = (0..256u16).map(|i| vec![i as u8]).collect();
     dict.push(Vec::new());
@@ -184,9 +192,12 @@ fn lzw(data: &[u8], early_change: bool) -> Vec<u8> {
     let mut pos = 0;
     let mut prev: Option<Vec<u8>> = None;
     loop {
+        if out.len() > MAX_STREAM {
+            return Err(ImageError);
+        }
         while bits < code_len {
             if pos >= data.len() {
-                return out;
+                return Ok(out);
             }
             bitbuf = (bitbuf << 8) | data[pos] as u32;
             pos += 1;
@@ -201,7 +212,7 @@ fn lzw(data: &[u8], early_change: bool) -> Vec<u8> {
             continue;
         }
         if code == 257 {
-            return out;
+            return Ok(out);
         }
         let entry = if code < dict.len() {
             dict[code].clone()
@@ -210,7 +221,7 @@ fn lzw(data: &[u8], early_change: bool) -> Vec<u8> {
             e.push(p[0]);
             e
         } else {
-            return out;
+            return Ok(out);
         };
         out.extend_from_slice(&entry);
         if let Some(p) = prev
@@ -258,7 +269,11 @@ fn ascii_hex(data: &[u8]) -> Vec<u8> {
     out
 }
 
-fn ascii85(data: &[u8]) -> Vec<u8> {
+fn ascii85(data: &[u8]) -> Result<Vec<u8>, ImageError> {
+    // A byte decodes to four at most.
+    if data.len() > MAX_STREAM / 4 {
+        return Err(ImageError);
+    }
     let mut out = Vec::new();
     let mut group: Vec<u32> = Vec::with_capacity(5);
     for &c in data {
@@ -294,13 +309,16 @@ fn ascii85(data: &[u8]) -> Vec<u8> {
             .fold(0u32, |a, &d| a.wrapping_mul(85).wrapping_add(d));
         out.extend_from_slice(&v.to_be_bytes()[..n - 1]);
     }
-    out
+    Ok(out)
 }
 
-fn run_length(data: &[u8]) -> Vec<u8> {
+fn run_length(data: &[u8]) -> Result<Vec<u8>, ImageError> {
     let mut out = Vec::new();
     let mut i = 0;
     while i < data.len() {
+        if out.len() > MAX_STREAM {
+            return Err(ImageError);
+        }
         let n = data[i];
         i += 1;
         if n == 128 {
@@ -319,5 +337,5 @@ fn run_length(data: &[u8]) -> Vec<u8> {
             i += 1;
         }
     }
-    out
+    Ok(out)
 }

@@ -1,0 +1,5 @@
+#!/bin/sh
+# cargo for cargo-fuzz: nightly, and never past the lock.
+command=$1
+shift
+exec rustup run nightly cargo "$command" --locked "$@"

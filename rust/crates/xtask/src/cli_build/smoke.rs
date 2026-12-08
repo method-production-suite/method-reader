@@ -107,25 +107,34 @@ pub fn check_convert_result(result: &RunResult, epub_path: &str) -> Result<Value
     Ok(json)
 }
 
-/// tests/fixtures/jpx.pdf holds exactly one picture, stored as JPEG 2000.
-/// When the decoder is missing the conversion still SUCCEEDS, with the
-/// picture reported as a warning and the count absent, so the count is the
-/// assertion; the warnings ride in the message, because on a runner nobody
-/// can log into they are the whole diagnosis.
+/// tests/fixtures/jpx.pdf holds exactly one picture, stored as JPEG 2000, a
+/// format Method Reader leaves out. The conversion must succeed, carry no
+/// picture, and say one was left out: a picture that came through means a
+/// decoder is back in the build, and silence means nobody would know.
 pub fn check_jpx_picture(json: &Value) -> Result<(), String> {
-    let count = json.get("imageCount");
-    if count.and_then(Value::as_f64) != Some(1.0) {
-        let shown = match count {
-            None | Some(Value::Null) => "no".to_string(),
-            v => js_string(v),
-        };
-        let warnings = json
-            .get("warnings")
-            .filter(|w| !w.is_null())
-            .map_or_else(|| "[]".to_string(), Value::to_string);
+    let warnings = json
+        .get("warnings")
+        .cloned()
+        .unwrap_or_else(|| Value::Array(Vec::new()));
+    match json.get("imageCount") {
+        None | Some(Value::Null) => {}
+        Some(n) if n.as_f64() == Some(0.0) => {}
+        v => {
+            return Err(format!(
+                "smoke: the JPEG 2000 fixture carried {} picture(s), expected none: its decoder \
+                 is back in the build. Warnings: {warnings}",
+                js_string(v)
+            ));
+        }
+    }
+    let said = warnings.as_array().is_some_and(|w| {
+        w.iter()
+            .any(|w| w.as_str().is_some_and(|w| w.contains("left out")))
+    });
+    if !said {
         return Err(format!(
-            "smoke: the JPEG 2000 fixture carried {shown} picture(s), expected 1, so the decoder \
-             did not load. Warnings: {warnings}"
+            "smoke: the JPEG 2000 fixture's picture was left out and nothing said so. \
+             Warnings: {warnings}"
         ));
     }
     Ok(())

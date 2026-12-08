@@ -1,0 +1,13 @@
+# Never built. `cargo deny` reports no advisories for the crates copied into
+# rust/vendor, since a copy does not come from crates.io, so CI runs it on this:
+# the same crates, at the same versions, as published.
+[package]
+name = "vendored-crate-advisories"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+hayro-syntax = { version = "=0.9.0", default-features = false, features = ["std"] }

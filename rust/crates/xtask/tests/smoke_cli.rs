@@ -129,44 +129,34 @@ fn hands_back_the_answer_it_vetted_for_the_next_question_about_it() {
 
 // ── check_jpx_picture ───────────────────────────────────────────────────
 
-#[test]
-fn one_picture_carried_is_a_pass() {
-    assert!(check_jpx_picture(&json!({"ok": true, "imageCount": 1, "warnings": []})).is_ok());
-}
+const LEFT_OUT: &str = "1 picture could not be read out of the PDF, so it was left out.";
 
 #[test]
-fn a_decoder_that_did_not_load_fails_though_the_conversion_succeeded() {
-    let lost = json!({
-        "ok": true,
-        "warnings": [
-            "1 picture could not be read out of the PDF, so it was left out.",
-            "Screepub could not unpack its picture decoders, so pictures stored as JPEG2000 or JBIG2 could not be read."
-        ]
-    });
-    let err = check_jpx_picture(&lost).unwrap_err();
+fn a_picture_left_out_and_said_so_is_a_pass() {
+    assert!(check_jpx_picture(&json!({"ok": true, "warnings": [LEFT_OUT]})).is_ok());
     assert!(
-        err.contains("JPEG 2000 fixture carried no picture"),
-        "{err}"
-    );
-    assert!(
-        err.contains("could not unpack its picture decoders"),
-        "{err}"
+        check_jpx_picture(&json!({"ok": true, "imageCount": 0, "warnings": [LEFT_OUT]})).is_ok()
     );
 }
 
 #[test]
-fn any_count_but_exactly_one_fails_the_fixture_holds_one_picture() {
-    assert!(
-        check_jpx_picture(&json!({"ok": true, "imageCount": 0}))
-            .unwrap_err()
-            .contains("carried 0")
-    );
-    assert!(
-        check_jpx_picture(&json!({"ok": true, "imageCount": 2}))
-            .unwrap_err()
-            .contains("carried 2")
-    );
-    assert!(check_jpx_picture(&json!({"ok": true, "imageCount": "1"})).is_err());
+fn a_picture_left_out_in_silence_fails() {
+    for quiet in [
+        json!({"ok": true}),
+        json!({"ok": true, "warnings": ["another"]}),
+    ] {
+        let err = check_jpx_picture(&quiet).unwrap_err();
+        assert!(err.contains("nothing said so"), "{err}");
+    }
+}
+
+#[test]
+fn a_picture_that_came_through_fails() {
+    for count in [json!(1), json!(2), json!("0")] {
+        let err =
+            check_jpx_picture(&json!({"imageCount": count, "warnings": [LEFT_OUT]})).unwrap_err();
+        assert!(err.contains("expected none"), "{err}");
+    }
 }
 
 // ── smoke_cli ───────────────────────────────────────────────────────────
@@ -223,7 +213,7 @@ fn converts_the_jpeg_2000_fixture_as_well_as_the_script_and_passes_on_one_pictur
     let work = Scratch::new("smoke-pass");
     let jpx = s.scratch.join("jpx.pdf").display().to_string();
     let calls = RefCell::new(Vec::new());
-    let run = fake_binary(jpx.clone(), json!({"imageCount": 1}), &calls);
+    let run = fake_binary(jpx.clone(), json!({"warnings": [LEFT_OUT]}), &calls);
     smoke_cli(
         &s.scratch.join("screepub"),
         &s.scratch.join("screenplay.pdf"),
@@ -249,13 +239,13 @@ fn converts_the_jpeg_2000_fixture_as_well_as_the_script_and_passes_on_one_pictur
 }
 
 #[test]
-fn fails_when_the_jpeg_2000_picture_did_not_come_through() {
+fn fails_when_the_jpeg_2000_picture_came_through() {
     let s = Stage::new();
     let work = Scratch::new("smoke-fail");
     let calls = RefCell::new(Vec::new());
     let run = fake_binary(
         s.scratch.join("jpx.pdf").display().to_string(),
-        json!({"warnings": ["Screepub could not unpack its picture decoders, so pictures stored as JPEG2000 or JBIG2 could not be read."]}),
+        json!({"imageCount": 1}),
         &calls,
     );
     let err = smoke_cli(

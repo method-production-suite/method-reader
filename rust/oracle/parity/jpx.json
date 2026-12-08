@@ -22,14 +22,14 @@
         "WREN",
         "HOLT"
       ],
-      "warnings": [],
+      "warnings": [
+        "1 picture could not be read out of the PDF, so it was left out."
+      ],
       "spacingRepairs": 0,
       "epubPath": "$WORK/out/book.epub",
       "mobiPath": "$WORK/out/book.mobi",
       "azw3Path": "$WORK/out/book.azw3",
       "fountainPath": "$WORK/out/script.fountain",
-      "imagesPath": "$WORK/out/script.images",
-      "imageCount": 1,
       "previewHtmlPath": "$WORK/out/book.preview.html",
       "fdxPath": "$WORK/out/book.fdx",
       "debugPath": "$WORK/out/book.elements.json"
@@ -61,7 +61,7 @@
           {
             "name": "OEBPS/package.opf",
             "stored": false,
-            "content": "97618fa338dd4733"
+            "content": "3f8cf76a31ce9aa0"
           },
           {
             "name": "OEBPS/nav.xhtml",
@@ -71,7 +71,7 @@
           {
             "name": "OEBPS/style.css",
             "stored": false,
-            "content": "0b73cab296d0a10f"
+            "content": "980e45c41a8f0857"
           },
           {
             "name": "OEBPS/titlepage.xhtml",
@@ -86,17 +86,7 @@
           {
             "name": "OEBPS/text/body001.xhtml",
             "stored": false,
-            "content": "cc9db0edf5b9ea39"
-          },
-          {
-            "name": "OEBPS/images/",
-            "stored": true,
-            "content": "e3b0c44298fc1c14"
-          },
-          {
-            "name": "OEBPS/images/p002-01.png",
-            "stored": true,
-            "content": "px:7d593ed429f44ea1"
+            "content": "deb5e581f7f4aace"
           }
         ]
       },
@@ -111,15 +101,13 @@
         ]
       },
       "out/book.azw3": {
-        "header": "5fca12af9eba692d",
+        "header": "a34cc50310750804",
         "records": [
-          "cd929367e77a36c9",
-          "891f24c33cabd2ea",
-          "7208c8651904c8be",
-          "93cb1d824946ee88",
-          "6e340b9cffb37a98",
+          "ace9fc4c1fe4804d",
+          "83fd18ab27e8432f",
+          "4c0973f25e55642f",
           "cdbae062d186cf8b",
-          "1fa2f292826f7581",
+          "c252f1ac5bb35820",
           "540cc8e9015de791",
           "4cab30ce69cb85ee",
           "cb844a7b52af4f7f",
@@ -127,12 +115,11 @@
           "38bb1ffddcf2a4ec",
           "8772cc799ca70378",
           "ac2b0609989d50d8",
-          "cd3517aa4a74c8f5",
+          "577bedebe066a27c",
           "e4259213b4a0593b",
-          "px:7d593ed429f44ea1",
-          "b044696731865e85",
+          "15fd0d1e6a37097a",
           "17d828b58581e73e",
-          "1e1f8d95395f6a00",
+          "62b928a380aae540",
           "3712d3408f89530c"
         ]
       },
@@ -140,19 +127,15 @@
         "text": "b890961c28328dce"
       },
       "out/book.preview.html": {
-        "html": "d5ab7a1850693b15"
+        "html": "4da691c478d6eee4"
       },
       "out/book.elements.json": {
-        "json": "3c313c4f0e5a9896"
+        "json": "8d4f6ed0d1abd9b6"
       },
       "out/script.fountain": {
-        "text": "34d82b9e89d2105c"
+        "text": "2904241bbfe8ccc6"
       },
-      "out/script.images": {
-        "folder": {
-          "p002-01.png": "px:7d593ed429f44ea1"
-        }
-      }
+      "out/script.images": null
     }
   },
   "convert-phone": {
@@ -168,14 +151,14 @@
         "WREN",
         "HOLT"
       ],
-      "warnings": [],
+      "warnings": [
+        "1 picture could not be read out of the PDF, so it was left out."
+      ],
       "spacingRepairs": 0,
       "epubPath": "$WORK/out/book.epub",
       "mobiPath": "$WORK/out/book.mobi",
       "azw3Path": "$WORK/out/book.azw3",
       "fountainPath": "$WORK/out/script.fountain",
-      "imagesPath": "$WORK/out/script.images",
-      "imageCount": 1,
       "previewHtmlPath": "$WORK/out/book.preview.html",
       "fdxPath": "$WORK/out/book.fdx",
       "debugPath": "$WORK/out/book.elements.json"
@@ -207,7 +190,7 @@
           {
             "name": "OEBPS/package.opf",
             "stored": false,
-            "content": "97618fa338dd4733"
+            "content": "3f8cf76a31ce9aa0"
           },
           {
             "name": "OEBPS/nav.xhtml",
@@ -217,7 +200,7 @@
           {
             "name": "OEBPS/style.css",
             "stored": false,
-            "content": "f0c503a92a0681ef"
+            "content": "79f852d3fe17aa97"
           },
           {
             "name": "OEBPS/titlepage.xhtml",
@@ -232,17 +215,7 @@
           {
             "name": "OEBPS/text/body001.xhtml",
             "stored": false,
-            "content": "cc9db0edf5b9ea39"
-          },
-          {
-            "name": "OEBPS/images/",
-            "stored": true,
-            "content": "e3b0c44298fc1c14"
-          },
-          {
-            "name": "OEBPS/images/p002-01.png",
-            "stored": true,
-            "content": "px:7d593ed429f44ea1"
+            "content": "deb5e581f7f4aace"
           }
         ]
       },
@@ -257,15 +230,13 @@
         ]
       },
       "out/book.azw3": {
-        "header": "5fca12af9eba692d",
+        "header": "a34cc50310750804",
         "records": [
-          "cd929367e77a36c9",
-          "999e8ec71241870d",
-          "7208c8651904c8be",
-          "93cb1d824946ee88",
-          "6e340b9cffb37a98",
+          "ace9fc4c1fe4804d",
+          "d07e792126f6c96f",
+          "4c0973f25e55642f",
           "cdbae062d186cf8b",
-          "1fa2f292826f7581",
+          "c252f1ac5bb35820",
           "540cc8e9015de791",
           "4cab30ce69cb85ee",
           "cb844a7b52af4f7f",
@@ -273,12 +244,11 @@
           "38bb1ffddcf2a4ec",
           "8772cc799ca70378",
           "ac2b0609989d50d8",
-          "cd3517aa4a74c8f5",
+          "577bedebe066a27c",
           "e4259213b4a0593b",
-          "px:7d593ed429f44ea1",
-          "b044696731865e85",
+          "15fd0d1e6a37097a",
           "17d828b58581e73e",
-          "1e1f8d95395f6a00",
+          "62b928a380aae540",
           "3712d3408f89530c"
         ]
       },
@@ -286,24 +256,20 @@
         "text": "b890961c28328dce"
       },
       "out/book.preview.html": {
-        "html": "550b3000f9e6db44"
+        "html": "3364684f9789ed3a"
       },
       "out/book.elements.json": {
-        "json": "3c313c4f0e5a9896"
+        "json": "8d4f6ed0d1abd9b6"
       },
       "out/script.fountain": {
-        "text": "34d82b9e89d2105c"
+        "text": "2904241bbfe8ccc6"
       },
-      "out/script.images": {
-        "folder": {
-          "p002-01.png": "px:7d593ed429f44ea1"
-        }
-      }
+      "out/script.images": null
     }
   },
   "convert-human": {
     "exit": 0,
-    "stdout": "<not JSON> The Second Unit, by J. Q. Nobody\n  2 pages · 1 scenes · 2 speaking characters (WREN, HOLT…)\n  wrote $WORK/out/book.epub\n  wrote $WORK/out/book.mobi\n  wrote $WORK/out/book.fountain\n  wrote $WORK/out/book.images\n",
+    "stdout": "<not JSON> The Second Unit, by J. Q. Nobody\n  2 pages · 1 scenes · 2 speaking characters (WREN, HOLT…)\n  warning: 1 picture could not be read out of the PDF, so it was left out.\n  wrote $WORK/out/book.epub\n  wrote $WORK/out/book.mobi\n  wrote $WORK/out/book.fountain\n",
     "stderr": "",
     "outputs": {
       "out/book.epub": {
@@ -331,7 +297,7 @@
           {
             "name": "OEBPS/package.opf",
             "stored": false,
-            "content": "97618fa338dd4733"
+            "content": "3f8cf76a31ce9aa0"
           },
           {
             "name": "OEBPS/nav.xhtml",
@@ -341,7 +307,7 @@
           {
             "name": "OEBPS/style.css",
             "stored": false,
-            "content": "0b73cab296d0a10f"
+            "content": "980e45c41a8f0857"
           },
           {
             "name": "OEBPS/titlepage.xhtml",
@@ -356,17 +322,7 @@
           {
             "name": "OEBPS/text/body001.xhtml",
             "stored": false,
-            "content": "cc9db0edf5b9ea39"
-          },
-          {
-            "name": "OEBPS/images/",
-            "stored": true,
-            "content": "e3b0c44298fc1c14"
-          },
-          {
-            "name": "OEBPS/images/p002-01.png",
-            "stored": true,
-            "content": "px:7d593ed429f44ea1"
+            "content": "deb5e581f7f4aace"
           }
         ]
       },
@@ -381,13 +337,9 @@
         ]
       },
       "out/book.fountain": {
-        "text": "34d82b9e89d2105c"
+        "text": "2904241bbfe8ccc6"
       },
-      "out/book.images": {
-        "folder": {
-          "p002-01.png": "px:7d593ed429f44ea1"
-        }
-      }
+      "out/book.images": null
     }
   },
   "convert-progress": {
@@ -403,10 +355,11 @@
         "WREN",
         "HOLT"
       ],
-      "warnings": [],
+      "warnings": [
+        "1 picture could not be read out of the PDF, so it was left out."
+      ],
       "spacingRepairs": 0,
-      "epubPath": "$WORK/out/book.epub",
-      "imageCount": 1
+      "epubPath": "$WORK/out/book.epub"
     },
     "stderr": "{\"progress\":{\"stage\":\"parse\",\"percent\":30,\"page\":1,\"pages\":2}}\n{\"progress\":{\"stage\":\"page\",\"page\":2,\"paragraphs\":[\"INT. COLOUR TIMING BAY - NIGHT\",\"A reference print hangs under the loupe, one frame of it circled in grease pencil.\",\"WREN\",\"The blue is two points cold and it has been all week.\",\"HOLT writes the number down without looking up.\",\"HOLT\",\"Then we time it again.\"]}}\n{\"progress\":{\"stage\":\"parse\",\"percent\":60,\"page\":2,\"pages\":2}}\n{\"progress\":{\"stage\":\"pictures\",\"percent\":60}}\n{\"progress\":{\"stage\":\"pictures\",\"percent\":85}}\n{\"progress\":{\"stage\":\"render\",\"percent\":85}}\n{\"progress\":{\"stage\":\"render\",\"percent\":100}}\n",
     "outputs": {}
@@ -424,11 +377,12 @@
         "WREN",
         "HOLT"
       ],
-      "warnings": [],
+      "warnings": [
+        "1 picture could not be read out of the PDF, so it was left out."
+      ],
       "spacingRepairs": 0,
       "epubPath": "$WORK/out/book.epub",
-      "imageCount": 1,
-      "previewHtml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE html>\n<html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\">\n<head>\n<title>INT. COLOUR TIMING BAY - NIGHT</title>\n<style>\nhtml, body {\n  margin: 0;\n  padding: 0;\n}\n\nbody {\n  font-family: \"Courier Prime\", \"Courier New\", Courier, monospace;\n}\n\nh2.scene-heading {\n  font-size: 1em;\n  font-weight: bold;\n  text-transform: uppercase;\n  margin: 1.6em 0 1em 0;\n  page-break-after: avoid;\n  break-after: avoid;\n}\n\nspan.scene-number {\n  font-weight: normal;\n}\n\nspan.underline {\n  text-decoration: underline;\n}\n\n/* Original PDF page numbers — a marginal reference, out of the flow so\n   they cost no line. Horizontal in %, per the CSS invariants. Dimming is\n   opacity rather than a fixed gray, which would fight dark and sepia\n   themes; opacity dims against whatever the theme's text color is, and\n   engines lacking it just render full strength (registry #13a). */\nspan.page-marker {\n  float: right;\n  font-size: 0.75em;\n  opacity: 0.6;\n  margin-left: 1%;\n}\n\np {\n  margin: 0;\n  text-indent: 0;\n}\n\np.action {\n  margin: 1em 0;\n  text-align: left;\n  widows: 2;\n  orphans: 2;\n}\n\np.mini-slug {\n  font-weight: bold;\n  text-transform: uppercase;\n  margin: 1.4em 0 1em 0;\n  page-break-after: avoid;\n  break-after: avoid;\n}\n\n/* Print geometry, reflowed: dialogue is a narrow column (58% of the body\n   column in print). Cue and parenthetical indent WITHIN the column as\n   percentages of it (print: cue +1.2\" and parenthetical +0.6\" into the\n   3.5\" column). */\n.dialogue-block {\n  margin-top: 1em;\n  margin-bottom: 1em;\n  margin-left: 20%;\n  margin-right: 20%;\n}\n\n/* A cue must never orphan from its dialogue at a page break. Centered\n   alignment reads naturally at any screen width; indented reproduces\n   print's fixed offsets (which only optically center on paper). */\np.character {\n  text-align: center;\n  page-break-after: avoid;\n  break-after: avoid;\n}\n\n/* Chained forward as of 2026-09-14, reversing a deliberate refusal. #5 is\n   right that every avoid link grows the chunk a renderer pushes, and while\n   the cue keep was a WRAPPER that argument held: the chunk already carried\n   the cue and the speech, and one more link made a blank-bottom page. With\n   the wrapper gone the chunk is cue + parenthetical + the orphans minimum\n   (#17), about four lines, which is the same bound #5a accepted when it\n   traded the heading wrapper for a chain.\n\n   Without this link a cue and its parenthetical strand together, which is\n   the defect #8b exists to prevent wearing a different hat. */\np.parenthetical {\n  text-align: center;\n  page-break-after: avoid;\n  break-after: avoid;\n}\n\np.dialogue {\n  margin: 0;\n  text-align: left;\n  widows: 2;\n  orphans: 2;\n}\n\n/* Simultaneous speech: two half-width columns, kept on one page. The\n   table spans full width (wider than the dialogue column) by design. */\ntable.dual-dialogue {\n  width: 100%;\n  border-collapse: collapse;\n  margin: 1em 0;\n  page-break-inside: avoid;\n  break-inside: avoid;\n}\n\n\ntable.dual-dialogue td {\n  width: 50%;\n  vertical-align: top;\n  padding: 0 2%;\n}\n\n/* A transition belongs to the shot before it: it may end a page, never\n   begin one (the universal print rule, docs/pagination-reference.md §2 —\n   that doc lands from branch worktree-device-map). */\np.transition {\n  text-align: right;\n  text-transform: uppercase;\n  margin: 1em 0;\n  page-break-before: avoid;\n  break-before: avoid;\n}\n\np.centered {\n  text-align: center;\n  margin: 1em 0;\n}\n\n/* A picture carried out of the source PDF (registry #19). These rules are\n   only in a book that shows one. No keep, on purpose: this box holds one\n   line box, so there is nothing inside it to keep together. The reasons in\n   full are in src/epub/css.ts, above screenplayCss; this file is generated\n   from it, so that header is not here. */\n.figure {\n  margin: 1em 0;\n  text-align: center;\n}\n\n/* Only the width is authored, so the height follows the aspect ratio. A\n   defensive restatement of the initial value, against a reading system\n   whose own stylesheet sets a height on images. */\n.figure img {\n  height: auto;\n}\n\n/* The width the picture had on the printed page, as a share of the text\n   column to the nearest five. A class rather than an inline style, which\n   the reader preview refuses. */\np.w5 img { width: 5%; }\np.w10 img { width: 10%; }\np.w15 img { width: 15%; }\np.w20 img { width: 20%; }\np.w25 img { width: 25%; }\np.w30 img { width: 30%; }\np.w35 img { width: 35%; }\np.w40 img { width: 40%; }\np.w45 img { width: 45%; }\np.w50 img { width: 50%; }\np.w55 img { width: 55%; }\np.w60 img { width: 60%; }\np.w65 img { width: 65%; }\np.w70 img { width: 70%; }\np.w75 img { width: 75%; }\np.w80 img { width: 80%; }\np.w85 img { width: 85%; }\np.w90 img { width: 90%; }\np.w95 img { width: 95%; }\np.w100 img { width: 100%; }\n\n/* A plate that filled its printed page gets a page here too: before puts it\n   at the top of one, after stops the next paragraph sharing what is left.\n   No margin: the plate owns its page, and a top margin kept after the break\n   is what pushes a page-tall plate onto the next page and leaves a blank\n   one in front of it. */\np.figure-full {\n  margin: 0;\n  page-break-before: always;\n  page-break-after: always;\n}\n\n/* Title page */\nsection.titlepage {\n  text-align: center;\n  margin-top: 20%;\n}\n\nsection.titlepage h1 {\n  font-size: 1.6em;\n  text-transform: uppercase;\n  font-weight: bold;\n  margin-bottom: 2em;\n}\n\nsection.titlepage p.credit {\n  margin: 0.4em 0;\n}\n\nsection.titlepage p.author {\n  font-size: 1.1em;\n  margin: 0.4em 0;\n}\n\n/* Block font shifts the PDF carried (registry #18), gated by\n   preserveFontShifts. Sizes are em, per the vertical-in-em invariant, and\n   carry no line-height. A family class sits on the paragraph itself, so it\n   locally overrides the body fontFamily option (#6) without !important.\n   Values stay CSS-2.1-vintage: RMSDK can blank a whole book on a value\n   function it cannot parse. */\n.fmt-mono {\n  font-family: \"Courier Prime\", \"Courier New\", Courier, monospace;\n}\n\n.fmt-serif {\n  font-family: serif;\n}\n\n.fmt-sans {\n  font-family: sans-serif;\n}\n\n.fmt-cursive {\n  font-family: \"Comic Sans MS\", cursive;\n}\n\n.fmt-minus1 {\n  font-size: 0.85em;\n}\n\n.fmt-plus1 {\n  font-size: 1.2em;\n}\n\n.fmt-plus2 {\n  font-size: 1.5em;\n}\n\n/* ── the multicol spelling of every break rule above ──────────────────\n\n   Some engines paginate by laying the book out in CSS multi-column and\n   showing one column per screen, and they read ONLY the multicol\n   vocabulary for fragmentation: Apple Books, whose WebKit honors nothing\n   else, and the Readium family (Thorium, Kobo's phone and tablet apps).\n\n   SEPARATE rules on purpose, and last on purpose. Separate because iBooks\n   drops BOTH spellings when they share one declaration block. Last because\n   these selectors repeat ones used above, and a shadow placed first would\n   make ruleFor() in the tests answer with the spelling nothing else reads\n   (the incident 3abeba3 is named for). Unguarded by @supports on purpose:\n   the engines that need this largely predate it.\n\n   Derived from the same gating that emits the real rules, never a second\n   list kept by hand. A hand-kept copy once left the whole-speech keep\n   silently inert in Apple Books while the cue keep worked. */\ntable.dual-dialogue { -webkit-column-break-inside: avoid; }\n\nh2.scene-heading, p.mini-slug, p.character, p.parenthetical { -webkit-column-break-after: avoid; }\n\np.transition { -webkit-column-break-before: avoid; }\n</style>\n</head>\n<body>\n<section class=\"scene\" id=\"sc-001\">\n<h2 class=\"scene-heading\">INT. COLOUR TIMING BAY - NIGHT</h2>\n<p class=\"figure w40\"><img src=\"data:image/png;base64,<pixels 10f9bb5e5265ed47>\" alt=\"Illustration\"/></p>\n<p class=\"action\">A reference print hangs under the loupe, one frame of it circled in grease pencil.</p>\n<div class=\"dialogue-block\">\n<p class=\"character\">WREN</p>\n<p class=\"dialogue\">The blue is two points cold and it has been all week.</p>\n</div>\n<p class=\"action\">HOLT writes the number down without looking up.</p>\n<div class=\"dialogue-block\">\n<p class=\"character\">HOLT</p>\n<p class=\"dialogue\">Then we time it again.</p>\n</div>\n</section>\n</body>\n</html>\n"
+      "previewHtml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE html>\n<html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\">\n<head>\n<title>INT. COLOUR TIMING BAY - NIGHT</title>\n<style>\nhtml, body {\n  margin: 0;\n  padding: 0;\n}\n\nbody {\n  font-family: \"Courier Prime\", \"Courier New\", Courier, monospace;\n}\n\nh2.scene-heading {\n  font-size: 1em;\n  font-weight: bold;\n  text-transform: uppercase;\n  margin: 1.6em 0 1em 0;\n  page-break-after: avoid;\n  break-after: avoid;\n}\n\nspan.scene-number {\n  font-weight: normal;\n}\n\nspan.underline {\n  text-decoration: underline;\n}\n\n/* Original PDF page numbers — a marginal reference, out of the flow so\n   they cost no line. Horizontal in %, per the CSS invariants. Dimming is\n   opacity rather than a fixed gray, which would fight dark and sepia\n   themes; opacity dims against whatever the theme's text color is, and\n   engines lacking it just render full strength (registry #13a). */\nspan.page-marker {\n  float: right;\n  font-size: 0.75em;\n  opacity: 0.6;\n  margin-left: 1%;\n}\n\np {\n  margin: 0;\n  text-indent: 0;\n}\n\np.action {\n  margin: 1em 0;\n  text-align: left;\n  widows: 2;\n  orphans: 2;\n}\n\np.mini-slug {\n  font-weight: bold;\n  text-transform: uppercase;\n  margin: 1.4em 0 1em 0;\n  page-break-after: avoid;\n  break-after: avoid;\n}\n\n/* Print geometry, reflowed: dialogue is a narrow column (58% of the body\n   column in print). Cue and parenthetical indent WITHIN the column as\n   percentages of it (print: cue +1.2\" and parenthetical +0.6\" into the\n   3.5\" column). */\n.dialogue-block {\n  margin-top: 1em;\n  margin-bottom: 1em;\n  margin-left: 20%;\n  margin-right: 20%;\n}\n\n/* A cue must never orphan from its dialogue at a page break. Centered\n   alignment reads naturally at any screen width; indented reproduces\n   print's fixed offsets (which only optically center on paper). */\np.character {\n  text-align: center;\n  page-break-after: avoid;\n  break-after: avoid;\n}\n\n/* Chained forward as of 2026-09-14, reversing a deliberate refusal. #5 is\n   right that every avoid link grows the chunk a renderer pushes, and while\n   the cue keep was a WRAPPER that argument held: the chunk already carried\n   the cue and the speech, and one more link made a blank-bottom page. With\n   the wrapper gone the chunk is cue + parenthetical + the orphans minimum\n   (#17), about four lines, which is the same bound #5a accepted when it\n   traded the heading wrapper for a chain.\n\n   Without this link a cue and its parenthetical strand together, which is\n   the defect #8b exists to prevent wearing a different hat. */\np.parenthetical {\n  text-align: center;\n  page-break-after: avoid;\n  break-after: avoid;\n}\n\np.dialogue {\n  margin: 0;\n  text-align: left;\n  widows: 2;\n  orphans: 2;\n}\n\n/* Simultaneous speech: two half-width columns, kept on one page. The\n   table spans full width (wider than the dialogue column) by design. */\ntable.dual-dialogue {\n  width: 100%;\n  border-collapse: collapse;\n  margin: 1em 0;\n  page-break-inside: avoid;\n  break-inside: avoid;\n}\n\n\ntable.dual-dialogue td {\n  width: 50%;\n  vertical-align: top;\n  padding: 0 2%;\n}\n\n/* A transition belongs to the shot before it: it may end a page, never\n   begin one (the universal print rule, docs/pagination-reference.md §2 —\n   that doc lands from branch worktree-device-map). */\np.transition {\n  text-align: right;\n  text-transform: uppercase;\n  margin: 1em 0;\n  page-break-before: avoid;\n  break-before: avoid;\n}\n\np.centered {\n  text-align: center;\n  margin: 1em 0;\n}\n\n/* Title page */\nsection.titlepage {\n  text-align: center;\n  margin-top: 20%;\n}\n\nsection.titlepage h1 {\n  font-size: 1.6em;\n  text-transform: uppercase;\n  font-weight: bold;\n  margin-bottom: 2em;\n}\n\nsection.titlepage p.credit {\n  margin: 0.4em 0;\n}\n\nsection.titlepage p.author {\n  font-size: 1.1em;\n  margin: 0.4em 0;\n}\n\n/* Block font shifts the PDF carried (registry #18), gated by\n   preserveFontShifts. Sizes are em, per the vertical-in-em invariant, and\n   carry no line-height. A family class sits on the paragraph itself, so it\n   locally overrides the body fontFamily option (#6) without !important.\n   Values stay CSS-2.1-vintage: RMSDK can blank a whole book on a value\n   function it cannot parse. */\n.fmt-mono {\n  font-family: \"Courier Prime\", \"Courier New\", Courier, monospace;\n}\n\n.fmt-serif {\n  font-family: serif;\n}\n\n.fmt-sans {\n  font-family: sans-serif;\n}\n\n.fmt-cursive {\n  font-family: \"Comic Sans MS\", cursive;\n}\n\n.fmt-minus1 {\n  font-size: 0.85em;\n}\n\n.fmt-plus1 {\n  font-size: 1.2em;\n}\n\n.fmt-plus2 {\n  font-size: 1.5em;\n}\n\n/* ── the multicol spelling of every break rule above ──────────────────\n\n   Some engines paginate by laying the book out in CSS multi-column and\n   showing one column per screen, and they read ONLY the multicol\n   vocabulary for fragmentation: Apple Books, whose WebKit honors nothing\n   else, and the Readium family (Thorium, Kobo's phone and tablet apps).\n\n   SEPARATE rules on purpose, and last on purpose. Separate because iBooks\n   drops BOTH spellings when they share one declaration block. Last because\n   these selectors repeat ones used above, and a shadow placed first would\n   make ruleFor() in the tests answer with the spelling nothing else reads\n   (the incident 3abeba3 is named for). Unguarded by @supports on purpose:\n   the engines that need this largely predate it.\n\n   Derived from the same gating that emits the real rules, never a second\n   list kept by hand. A hand-kept copy once left the whole-speech keep\n   silently inert in Apple Books while the cue keep worked. */\ntable.dual-dialogue { -webkit-column-break-inside: avoid; }\n\nh2.scene-heading, p.mini-slug, p.character, p.parenthetical { -webkit-column-break-after: avoid; }\n\np.transition { -webkit-column-break-before: avoid; }\n</style>\n</head>\n<body>\n<section class=\"scene\" id=\"sc-001\">\n<h2 class=\"scene-heading\">INT. COLOUR TIMING BAY - NIGHT</h2>\n<p class=\"action\">A reference print hangs under the loupe, one frame of it circled in grease pencil.</p>\n<div class=\"dialogue-block\">\n<p class=\"character\">WREN</p>\n<p class=\"dialogue\">The blue is two points cold and it has been all week.</p>\n</div>\n<p class=\"action\">HOLT writes the number down without looking up.</p>\n<div class=\"dialogue-block\">\n<p class=\"character\">HOLT</p>\n<p class=\"dialogue\">Then we time it again.</p>\n</div>\n</section>\n</body>\n</html>\n"
     },
     "stderr": "",
     "outputs": {}
@@ -446,13 +400,13 @@
         "WREN",
         "HOLT"
       ],
-      "warnings": [],
+      "warnings": [
+        "1 picture could not be read out of the PDF, so it was left out."
+      ],
       "spacingRepairs": 0,
       "epubPath": "$WORK/in/jpx.epub",
       "mobiPath": "$WORK/in/jpx.mobi",
-      "fountainPath": "$WORK/in/jpx.fountain",
-      "imagesPath": "$WORK/in/jpx.images",
-      "imageCount": 1
+      "fountainPath": "$WORK/in/jpx.fountain"
     },
     "stderr": "",
     "outputs": {
@@ -483,7 +437,7 @@
               {
                 "name": "OEBPS/package.opf",
                 "stored": false,
-                "content": "97618fa338dd4733"
+                "content": "3f8cf76a31ce9aa0"
               },
               {
                 "name": "OEBPS/nav.xhtml",
@@ -493,7 +447,7 @@
               {
                 "name": "OEBPS/style.css",
                 "stored": false,
-                "content": "0b73cab296d0a10f"
+                "content": "980e45c41a8f0857"
               },
               {
                 "name": "OEBPS/titlepage.xhtml",
@@ -508,25 +462,12 @@
               {
                 "name": "OEBPS/text/body001.xhtml",
                 "stored": false,
-                "content": "cc9db0edf5b9ea39"
-              },
-              {
-                "name": "OEBPS/images/",
-                "stored": true,
-                "content": "e3b0c44298fc1c14"
-              },
-              {
-                "name": "OEBPS/images/p002-01.png",
-                "stored": true,
-                "content": "px:7d593ed429f44ea1"
+                "content": "deb5e581f7f4aace"
               }
             ]
           },
           "jpx.fountain": {
-            "text": "34d82b9e89d2105c"
-          },
-          "jpx.images/p002-01.png": {
-            "file": "px:7d593ed429f44ea1"
+            "text": "2904241bbfe8ccc6"
           },
           "jpx.mobi": {
             "header": "c94092fa69d3e955",
@@ -558,12 +499,12 @@
         "WREN",
         "HOLT"
       ],
-      "warnings": [],
+      "warnings": [
+        "1 picture could not be read out of the PDF, so it was left out."
+      ],
       "spacingRepairs": 0,
       "epubPath": "$WORK/library/jpx/jpx.epub",
-      "fountainPath": "$WORK/library/jpx/jpx.fountain",
-      "imagesPath": "$WORK/library/jpx/jpx.images",
-      "imageCount": 1
+      "fountainPath": "$WORK/library/jpx/jpx.fountain"
     },
     "stderr": "",
     "outputs": {
@@ -594,7 +535,7 @@
               {
                 "name": "OEBPS/package.opf",
                 "stored": false,
-                "content": "97618fa338dd4733"
+                "content": "3f8cf76a31ce9aa0"
               },
               {
                 "name": "OEBPS/nav.xhtml",
@@ -604,7 +545,7 @@
               {
                 "name": "OEBPS/style.css",
                 "stored": false,
-                "content": "0b73cab296d0a10f"
+                "content": "980e45c41a8f0857"
               },
               {
                 "name": "OEBPS/titlepage.xhtml",
@@ -619,31 +560,18 @@
               {
                 "name": "OEBPS/text/body001.xhtml",
                 "stored": false,
-                "content": "cc9db0edf5b9ea39"
-              },
-              {
-                "name": "OEBPS/images/",
-                "stored": true,
-                "content": "e3b0c44298fc1c14"
-              },
-              {
-                "name": "OEBPS/images/p002-01.png",
-                "stored": true,
-                "content": "px:7d593ed429f44ea1"
+                "content": "deb5e581f7f4aace"
               }
             ]
           },
           "jpx/jpx.fountain": {
-            "text": "34d82b9e89d2105c"
-          },
-          "jpx/jpx.images/p002-01.png": {
-            "file": "px:7d593ed429f44ea1"
+            "text": "2904241bbfe8ccc6"
           },
           "jpx/jpx.method-reader.json": {
             "json": "577898c1941870e6"
           },
           "jpx/source.json": {
-            "json": "e535bab1265af3cc"
+            "json": "d75457ba3b8a25bf"
           }
         }
       }
@@ -662,13 +590,13 @@
         "WREN",
         "HOLT"
       ],
-      "warnings": [],
+      "warnings": [
+        "1 picture could not be read out of the PDF, so it was left out."
+      ],
       "spacingRepairs": 0,
       "epubPath": "$WORK/library/jpx/jpx.epub",
       "mobiPath": "$WORK/library/jpx/jpx.mobi",
       "fountainPath": "$WORK/library/jpx/jpx.fountain",
-      "imagesPath": "$WORK/library/jpx/jpx.images",
-      "imageCount": 1,
       "settingsPath": "$WORK/library/jpx/jpx.method-reader.json"
     },
     "stderr": "method-reader: using this script's saved settings in $WORK/library/jpx/jpx.method-reader.json\n",
@@ -700,7 +628,7 @@
               {
                 "name": "OEBPS/package.opf",
                 "stored": false,
-                "content": "97618fa338dd4733"
+                "content": "3f8cf76a31ce9aa0"
               },
               {
                 "name": "OEBPS/nav.xhtml",
@@ -710,7 +638,7 @@
               {
                 "name": "OEBPS/style.css",
                 "stored": false,
-                "content": "0b73cab296d0a10f"
+                "content": "980e45c41a8f0857"
               },
               {
                 "name": "OEBPS/titlepage.xhtml",
@@ -725,25 +653,12 @@
               {
                 "name": "OEBPS/text/body001.xhtml",
                 "stored": false,
-                "content": "cc9db0edf5b9ea39"
-              },
-              {
-                "name": "OEBPS/images/",
-                "stored": true,
-                "content": "e3b0c44298fc1c14"
-              },
-              {
-                "name": "OEBPS/images/p002-01.png",
-                "stored": true,
-                "content": "px:7d593ed429f44ea1"
+                "content": "deb5e581f7f4aace"
               }
             ]
           },
           "jpx/jpx.fountain": {
-            "text": "34d82b9e89d2105c"
-          },
-          "jpx/jpx.images/p002-01.png": {
-            "file": "px:7d593ed429f44ea1"
+            "text": "2904241bbfe8ccc6"
           },
           "jpx/jpx.method-reader.json": {
             "json": "577898c1941870e6"
@@ -759,7 +674,7 @@
             ]
           },
           "jpx/source.json": {
-            "json": "e535bab1265af3cc"
+            "json": "d75457ba3b8a25bf"
           }
         }
       }
@@ -778,12 +693,12 @@
         "WREN",
         "HOLT"
       ],
-      "warnings": [],
+      "warnings": [
+        "1 picture could not be read out of the PDF, so it was left out."
+      ],
       "spacingRepairs": 0,
       "epubPath": "$WORK/library/jpx/jpx.epub",
       "fountainPath": "$WORK/library/jpx/jpx.fountain",
-      "imagesPath": "$WORK/library/jpx/jpx.images",
-      "imageCount": 1,
       "settingsPath": "$WORK/in/jpx.screepub.json"
     },
     "stderr": "method-reader: using this script's saved settings in $WORK/in/jpx.screepub.json\n",
@@ -815,7 +730,7 @@
               {
                 "name": "OEBPS/package.opf",
                 "stored": false,
-                "content": "97618fa338dd4733"
+                "content": "3f8cf76a31ce9aa0"
               },
               {
                 "name": "OEBPS/nav.xhtml",
@@ -825,7 +740,7 @@
               {
                 "name": "OEBPS/style.css",
                 "stored": false,
-                "content": "a146a380fa17f0d4"
+                "content": "35b8703e198f4f56"
               },
               {
                 "name": "OEBPS/titlepage.xhtml",
@@ -840,31 +755,18 @@
               {
                 "name": "OEBPS/text/body001.xhtml",
                 "stored": false,
-                "content": "cc9db0edf5b9ea39"
-              },
-              {
-                "name": "OEBPS/images/",
-                "stored": true,
-                "content": "e3b0c44298fc1c14"
-              },
-              {
-                "name": "OEBPS/images/p002-01.png",
-                "stored": true,
-                "content": "px:7d593ed429f44ea1"
+                "content": "deb5e581f7f4aace"
               }
             ]
           },
           "jpx/jpx.fountain": {
-            "text": "34d82b9e89d2105c"
-          },
-          "jpx/jpx.images/p002-01.png": {
-            "file": "px:7d593ed429f44ea1"
+            "text": "2904241bbfe8ccc6"
           },
           "jpx/jpx.method-reader.json": {
             "json": "6e968ac32fc6651e"
           },
           "jpx/source.json": {
-            "json": "e535bab1265af3cc"
+            "json": "d75457ba3b8a25bf"
           }
         }
       },
@@ -886,12 +788,12 @@
         "WREN",
         "HOLT"
       ],
-      "warnings": [],
+      "warnings": [
+        "1 picture could not be read out of the PDF, so it was left out."
+      ],
       "spacingRepairs": 0,
       "epubPath": "$WORK/out/book.epub",
       "fountainPath": "$WORK/out/book.fountain",
-      "imagesPath": "$WORK/out/book.images",
-      "imageCount": 1,
       "settingsPath": "$WORK/in/jpx.screepub.json"
     },
     "stderr": "method-reader: using this script's saved settings in $WORK/in/jpx.screepub.json (the options you passed override them)\n",
@@ -921,7 +823,7 @@
           {
             "name": "OEBPS/package.opf",
             "stored": false,
-            "content": "97618fa338dd4733"
+            "content": "3f8cf76a31ce9aa0"
           },
           {
             "name": "OEBPS/nav.xhtml",
@@ -931,7 +833,7 @@
           {
             "name": "OEBPS/style.css",
             "stored": false,
-            "content": "602b47b53808f0c4"
+            "content": "df486f4103e4138f"
           },
           {
             "name": "OEBPS/titlepage.xhtml",
@@ -946,17 +848,7 @@
           {
             "name": "OEBPS/text/body001.xhtml",
             "stored": false,
-            "content": "cc9db0edf5b9ea39"
-          },
-          {
-            "name": "OEBPS/images/",
-            "stored": true,
-            "content": "e3b0c44298fc1c14"
-          },
-          {
-            "name": "OEBPS/images/p002-01.png",
-            "stored": true,
-            "content": "px:7d593ed429f44ea1"
+            "content": "deb5e581f7f4aace"
           }
         ]
       }
@@ -975,12 +867,12 @@
         "WREN",
         "HOLT"
       ],
-      "warnings": [],
+      "warnings": [
+        "1 picture could not be read out of the PDF, so it was left out."
+      ],
       "spacingRepairs": 0,
       "epubPath": "$WORK/out/book.epub",
-      "fountainPath": "$WORK/out/book.fountain",
-      "imagesPath": "$WORK/out/book.images",
-      "imageCount": 1
+      "fountainPath": "$WORK/out/book.fountain"
     },
     "stderr": "method-reader: ignoring $WORK/in/jpx.screepub.json, which is not a settings object\n",
     "outputs": {
@@ -1009,7 +901,7 @@
           {
             "name": "OEBPS/package.opf",
             "stored": false,
-            "content": "97618fa338dd4733"
+            "content": "3f8cf76a31ce9aa0"
           },
           {
             "name": "OEBPS/nav.xhtml",
@@ -1019,7 +911,7 @@
           {
             "name": "OEBPS/style.css",
             "stored": false,
-            "content": "0b73cab296d0a10f"
+            "content": "980e45c41a8f0857"
           },
           {
             "name": "OEBPS/titlepage.xhtml",
@@ -1034,17 +926,7 @@
           {
             "name": "OEBPS/text/body001.xhtml",
             "stored": false,
-            "content": "cc9db0edf5b9ea39"
-          },
-          {
-            "name": "OEBPS/images/",
-            "stored": true,
-            "content": "e3b0c44298fc1c14"
-          },
-          {
-            "name": "OEBPS/images/p002-01.png",
-            "stored": true,
-            "content": "px:7d593ed429f44ea1"
+            "content": "deb5e581f7f4aace"
           }
         ]
       }
@@ -1063,12 +945,12 @@
         "WREN",
         "HOLT"
       ],
-      "warnings": [],
+      "warnings": [
+        "1 picture could not be read out of the PDF, so it was left out."
+      ],
       "spacingRepairs": 0,
       "epubPath": "$WORK/library/jpx/jpx.epub",
-      "fountainPath": "$WORK/library/jpx/jpx.fountain",
-      "imagesPath": "$WORK/library/jpx/jpx.images",
-      "imageCount": 1
+      "fountainPath": "$WORK/library/jpx/jpx.fountain"
     },
     "stderr": "",
     "outputs": {
@@ -1099,7 +981,7 @@
               {
                 "name": "OEBPS/package.opf",
                 "stored": false,
-                "content": "97618fa338dd4733"
+                "content": "3f8cf76a31ce9aa0"
               },
               {
                 "name": "OEBPS/nav.xhtml",
@@ -1109,7 +991,7 @@
               {
                 "name": "OEBPS/style.css",
                 "stored": false,
-                "content": "b4ab249128f550ed"
+                "content": "2a58afee31b1564e"
               },
               {
                 "name": "OEBPS/titlepage.xhtml",
@@ -1124,31 +1006,18 @@
               {
                 "name": "OEBPS/text/body001.xhtml",
                 "stored": false,
-                "content": "cc9db0edf5b9ea39"
-              },
-              {
-                "name": "OEBPS/images/",
-                "stored": true,
-                "content": "e3b0c44298fc1c14"
-              },
-              {
-                "name": "OEBPS/images/p002-01.png",
-                "stored": true,
-                "content": "px:7d593ed429f44ea1"
+                "content": "deb5e581f7f4aace"
               }
             ]
           },
           "jpx/jpx.fountain": {
-            "text": "34d82b9e89d2105c"
-          },
-          "jpx/jpx.images/p002-01.png": {
-            "file": "px:7d593ed429f44ea1"
+            "text": "2904241bbfe8ccc6"
           },
           "jpx/jpx.method-reader.json": {
             "json": "5052154e6f36ffad"
           },
           "jpx/source.json": {
-            "json": "e535bab1265af3cc"
+            "json": "d75457ba3b8a25bf"
           }
         }
       },
@@ -1174,12 +1043,12 @@
         "WREN",
         "HOLT"
       ],
-      "warnings": [],
+      "warnings": [
+        "1 picture could not be read out of the PDF, so it was left out."
+      ],
       "spacingRepairs": 0,
       "epubPath": "$WORK/library/jpx/jpx.epub",
-      "fountainPath": "$WORK/library/jpx/jpx.fountain",
-      "imagesPath": "$WORK/library/jpx/jpx.images",
-      "imageCount": 1
+      "fountainPath": "$WORK/library/jpx/jpx.fountain"
     },
     "stderr": "",
     "outputs": {
@@ -1210,7 +1079,7 @@
               {
                 "name": "OEBPS/package.opf",
                 "stored": false,
-                "content": "97618fa338dd4733"
+                "content": "3f8cf76a31ce9aa0"
               },
               {
                 "name": "OEBPS/nav.xhtml",
@@ -1220,7 +1089,7 @@
               {
                 "name": "OEBPS/style.css",
                 "stored": false,
-                "content": "0b73cab296d0a10f"
+                "content": "980e45c41a8f0857"
               },
               {
                 "name": "OEBPS/titlepage.xhtml",
@@ -1235,28 +1104,15 @@
               {
                 "name": "OEBPS/text/body001.xhtml",
                 "stored": false,
-                "content": "cc9db0edf5b9ea39"
-              },
-              {
-                "name": "OEBPS/images/",
-                "stored": true,
-                "content": "e3b0c44298fc1c14"
-              },
-              {
-                "name": "OEBPS/images/p002-01.png",
-                "stored": true,
-                "content": "px:7d593ed429f44ea1"
+                "content": "deb5e581f7f4aace"
               }
             ]
           },
           "jpx/jpx.fountain": {
-            "text": "34d82b9e89d2105c"
-          },
-          "jpx/jpx.images/p002-01.png": {
-            "file": "px:7d593ed429f44ea1"
+            "text": "2904241bbfe8ccc6"
           },
           "jpx/source.json": {
-            "json": "e535bab1265af3cc"
+            "json": "d75457ba3b8a25bf"
           }
         }
       }
@@ -1275,12 +1131,12 @@
         "WREN",
         "HOLT"
       ],
-      "warnings": [],
+      "warnings": [
+        "1 picture could not be read out of the PDF, so it was left out."
+      ],
       "spacingRepairs": 0,
       "epubPath": "$WORK/out/book.epub",
-      "fountainPath": "$WORK/out/book.fountain",
-      "imagesPath": "$WORK/out/book.images",
-      "imageCount": 1
+      "fountainPath": "$WORK/out/book.fountain"
     },
     "stderr": "",
     "outputs": {
@@ -1309,7 +1165,7 @@
           {
             "name": "OEBPS/package.opf",
             "stored": false,
-            "content": "e23d13957df74e33"
+            "content": "4af73a031cbb4ef5"
           },
           {
             "name": "OEBPS/nav.xhtml",
@@ -1319,7 +1175,7 @@
           {
             "name": "OEBPS/style.css",
             "stored": false,
-            "content": "9190cf2238c13aeb"
+            "content": "a2d00179e3699a42"
           },
           {
             "name": "OEBPS/text/",
@@ -1329,22 +1185,12 @@
           {
             "name": "OEBPS/text/body001.xhtml",
             "stored": false,
-            "content": "cc9db0edf5b9ea39"
-          },
-          {
-            "name": "OEBPS/images/",
-            "stored": true,
-            "content": "e3b0c44298fc1c14"
-          },
-          {
-            "name": "OEBPS/images/p002-01.png",
-            "stored": true,
-            "content": "px:7d593ed429f44ea1"
+            "content": "deb5e581f7f4aace"
           }
         ]
       },
       "out/book.fountain": {
-        "text": "34d82b9e89d2105c"
+        "text": "2904241bbfe8ccc6"
       }
     }
   },
@@ -1361,13 +1207,13 @@
         "WREN",
         "HOLT"
       ],
-      "warnings": [],
+      "warnings": [
+        "1 picture could not be read out of the PDF, so it was left out."
+      ],
       "spacingRepairs": 0,
       "epubPath": "$WORK/out/book.epub",
       "mobiPath": "$WORK/out/book.mobi",
-      "fountainPath": "$WORK/out/book.fountain",
-      "imagesPath": "$WORK/out/book.images",
-      "imageCount": 1
+      "fountainPath": "$WORK/out/book.fountain"
     },
     "stderr": "",
     "outputs": {
@@ -1396,7 +1242,7 @@
           {
             "name": "OEBPS/package.opf",
             "stored": false,
-            "content": "e6b19775cc6496a7"
+            "content": "30fd8e1d43295f9b"
           },
           {
             "name": "OEBPS/nav.xhtml",
@@ -1406,7 +1252,7 @@
           {
             "name": "OEBPS/style.css",
             "stored": false,
-            "content": "0b73cab296d0a10f"
+            "content": "980e45c41a8f0857"
           },
           {
             "name": "OEBPS/titlepage.xhtml",
@@ -1421,17 +1267,7 @@
           {
             "name": "OEBPS/text/body001.xhtml",
             "stored": false,
-            "content": "cc9db0edf5b9ea39"
-          },
-          {
-            "name": "OEBPS/images/",
-            "stored": true,
-            "content": "e3b0c44298fc1c14"
-          },
-          {
-            "name": "OEBPS/images/p002-01.png",
-            "stored": true,
-            "content": "px:7d593ed429f44ea1"
+            "content": "deb5e581f7f4aace"
           }
         ]
       },
@@ -1446,7 +1282,7 @@
         ]
       },
       "out/book.fountain": {
-        "text": "40a22a1c8e3beef0"
+        "text": "64c695935b80f336"
       }
     }
   },
@@ -1463,10 +1299,11 @@
         "WREN",
         "HOLT"
       ],
-      "warnings": [],
+      "warnings": [
+        "1 picture could not be read out of the PDF, so it was left out."
+      ],
       "spacingRepairs": 0,
-      "epubPath": "$WORK/out/book.epub",
-      "imageCount": 1
+      "epubPath": "$WORK/out/book.epub"
     },
     "stderr": "",
     "outputs": {
@@ -1495,7 +1332,7 @@
           {
             "name": "OEBPS/package.opf",
             "stored": false,
-            "content": "97618fa338dd4733"
+            "content": "3f8cf76a31ce9aa0"
           },
           {
             "name": "OEBPS/nav.xhtml",
@@ -1505,7 +1342,7 @@
           {
             "name": "OEBPS/style.css",
             "stored": false,
-            "content": "0b73cab296d0a10f"
+            "content": "980e45c41a8f0857"
           },
           {
             "name": "OEBPS/titlepage.xhtml",
@@ -1520,17 +1357,7 @@
           {
             "name": "OEBPS/text/body001.xhtml",
             "stored": false,
-            "content": "cc9db0edf5b9ea39"
-          },
-          {
-            "name": "OEBPS/images/",
-            "stored": true,
-            "content": "e3b0c44298fc1c14"
-          },
-          {
-            "name": "OEBPS/images/p002-01.png",
-            "stored": true,
-            "content": "px:7d593ed429f44ea1"
+            "content": "deb5e581f7f4aace"
           }
         ]
       }
@@ -1549,12 +1376,12 @@
         "WREN",
         "HOLT"
       ],
-      "warnings": [],
+      "warnings": [
+        "1 picture could not be read out of the PDF, so it was left out."
+      ],
       "spacingRepairs": 0,
       "epubPath": "$WORK/out/book.epub",
-      "fountainPath": "$WORK/out/book.fountain",
-      "imagesPath": "$WORK/out/book.images",
-      "imageCount": 1
+      "fountainPath": "$WORK/out/book.fountain"
     },
     "stderr": "",
     "outputs": {
@@ -1585,7 +1412,7 @@
               {
                 "name": "OEBPS/package.opf",
                 "stored": false,
-                "content": "b04877fc1d6837d9"
+                "content": "3f8cf76a31ce9aa0"
               },
               {
                 "name": "OEBPS/nav.xhtml",
@@ -1615,10 +1442,7 @@
             ]
           },
           "book.fountain": {
-            "text": "34d82b9e89d2105c"
-          },
-          "book.images/p002-01.png": {
-            "file": "px:7d593ed429f44ea1"
+            "text": "2904241bbfe8ccc6"
           }
         }
       }
@@ -1666,7 +1490,7 @@
           {
             "name": "OEBPS/package.opf",
             "stored": false,
-            "content": "97618fa338dd4733"
+            "content": "3f8cf76a31ce9aa0"
           },
           {
             "name": "OEBPS/nav.xhtml",
@@ -1676,7 +1500,7 @@
           {
             "name": "OEBPS/style.css",
             "stored": false,
-            "content": "0b73cab296d0a10f"
+            "content": "980e45c41a8f0857"
           },
           {
             "name": "OEBPS/titlepage.xhtml",
@@ -1691,17 +1515,7 @@
           {
             "name": "OEBPS/text/body001.xhtml",
             "stored": false,
-            "content": "cc9db0edf5b9ea39"
-          },
-          {
-            "name": "OEBPS/images/",
-            "stored": true,
-            "content": "e3b0c44298fc1c14"
-          },
-          {
-            "name": "OEBPS/images/p002-01.png",
-            "stored": true,
-            "content": "px:7d593ed429f44ea1"
+            "content": "deb5e581f7f4aace"
           }
         ]
       },
@@ -1716,15 +1530,13 @@
         ]
       },
       "out/f.azw3": {
-        "header": "5fca12af9eba692d",
+        "header": "a34cc50310750804",
         "records": [
-          "cd929367e77a36c9",
-          "891f24c33cabd2ea",
-          "7208c8651904c8be",
-          "93cb1d824946ee88",
-          "6e340b9cffb37a98",
+          "ace9fc4c1fe4804d",
+          "83fd18ab27e8432f",
+          "4c0973f25e55642f",
           "cdbae062d186cf8b",
-          "1fa2f292826f7581",
+          "c252f1ac5bb35820",
           "540cc8e9015de791",
           "4cab30ce69cb85ee",
           "cb844a7b52af4f7f",
@@ -1732,12 +1544,11 @@
           "38bb1ffddcf2a4ec",
           "8772cc799ca70378",
           "ac2b0609989d50d8",
-          "cd3517aa4a74c8f5",
+          "577bedebe066a27c",
           "e4259213b4a0593b",
-          "px:7d593ed429f44ea1",
-          "b044696731865e85",
+          "15fd0d1e6a37097a",
           "17d828b58581e73e",
-          "1e1f8d95395f6a00",
+          "62b928a380aae540",
           "3712d3408f89530c"
         ]
       },
@@ -1745,7 +1556,7 @@
         "text": "c02b9c66687c15aa"
       },
       "out/f.html": {
-        "html": "d5ab7a1850693b15"
+        "html": "4da691c478d6eee4"
       }
     }
   },
@@ -1787,7 +1598,7 @@
           {
             "name": "OEBPS/package.opf",
             "stored": false,
-            "content": "b04877fc1d6837d9"
+            "content": "3f8cf76a31ce9aa0"
           },
           {
             "name": "OEBPS/nav.xhtml",
@@ -1858,7 +1669,7 @@
               {
                 "name": "OEBPS/package.opf",
                 "stored": false,
-                "content": "97618fa338dd4733"
+                "content": "3f8cf76a31ce9aa0"
               },
               {
                 "name": "OEBPS/nav.xhtml",
@@ -1868,7 +1679,7 @@
               {
                 "name": "OEBPS/style.css",
                 "stored": false,
-                "content": "0b73cab296d0a10f"
+                "content": "980e45c41a8f0857"
               },
               {
                 "name": "OEBPS/titlepage.xhtml",
@@ -1883,17 +1694,7 @@
               {
                 "name": "OEBPS/text/body001.xhtml",
                 "stored": false,
-                "content": "cc9db0edf5b9ea39"
-              },
-              {
-                "name": "OEBPS/images/",
-                "stored": true,
-                "content": "e3b0c44298fc1c14"
-              },
-              {
-                "name": "OEBPS/images/p002-01.png",
-                "stored": true,
-                "content": "px:7d593ed429f44ea1"
+                "content": "deb5e581f7f4aace"
               }
             ]
           },
@@ -1922,7 +1723,7 @@
               {
                 "name": "OEBPS/package.opf",
                 "stored": false,
-                "content": "97618fa338dd4733"
+                "content": "3f8cf76a31ce9aa0"
               },
               {
                 "name": "OEBPS/nav.xhtml",
@@ -1932,7 +1733,7 @@
               {
                 "name": "OEBPS/style.css",
                 "stored": false,
-                "content": "0b73cab296d0a10f"
+                "content": "980e45c41a8f0857"
               },
               {
                 "name": "OEBPS/titlepage.xhtml",
@@ -1947,25 +1748,12 @@
               {
                 "name": "OEBPS/text/body001.xhtml",
                 "stored": false,
-                "content": "cc9db0edf5b9ea39"
-              },
-              {
-                "name": "OEBPS/images/",
-                "stored": true,
-                "content": "e3b0c44298fc1c14"
-              },
-              {
-                "name": "OEBPS/images/p002-01.png",
-                "stored": true,
-                "content": "px:7d593ed429f44ea1"
+                "content": "deb5e581f7f4aace"
               }
             ]
           },
-          "script.images/p002-01.png": {
-            "file": "px:7d593ed429f44ea1"
-          },
           "script.txt": {
-            "text": "34d82b9e89d2105c"
+            "text": "2904241bbfe8ccc6"
           }
         }
       }
@@ -2011,7 +1799,7 @@
               {
                 "name": "OEBPS/package.opf",
                 "stored": false,
-                "content": "97618fa338dd4733"
+                "content": "3f8cf76a31ce9aa0"
               },
               {
                 "name": "OEBPS/nav.xhtml",
@@ -2021,7 +1809,7 @@
               {
                 "name": "OEBPS/style.css",
                 "stored": false,
-                "content": "0b73cab296d0a10f"
+                "content": "980e45c41a8f0857"
               },
               {
                 "name": "OEBPS/titlepage.xhtml",
@@ -2036,17 +1824,7 @@
               {
                 "name": "OEBPS/text/body001.xhtml",
                 "stored": false,
-                "content": "cc9db0edf5b9ea39"
-              },
-              {
-                "name": "OEBPS/images/",
-                "stored": true,
-                "content": "e3b0c44298fc1c14"
-              },
-              {
-                "name": "OEBPS/images/p002-01.png",
-                "stored": true,
-                "content": "px:7d593ed429f44ea1"
+                "content": "deb5e581f7f4aace"
               }
             ]
           }
@@ -2228,15 +2006,13 @@
     "stderr": "",
     "outputs": {
       "out/book.azw3": {
-        "header": "5fca12af9eba692d",
+        "header": "a34cc50310750804",
         "records": [
-          "cd929367e77a36c9",
-          "891f24c33cabd2ea",
-          "7208c8651904c8be",
-          "93cb1d824946ee88",
-          "6e340b9cffb37a98",
+          "ace9fc4c1fe4804d",
+          "83fd18ab27e8432f",
+          "4c0973f25e55642f",
           "cdbae062d186cf8b",
-          "1fa2f292826f7581",
+          "c252f1ac5bb35820",
           "540cc8e9015de791",
           "4cab30ce69cb85ee",
           "cb844a7b52af4f7f",
@@ -2244,25 +2020,22 @@
           "38bb1ffddcf2a4ec",
           "8772cc799ca70378",
           "ac2b0609989d50d8",
-          "cd3517aa4a74c8f5",
+          "577bedebe066a27c",
           "e4259213b4a0593b",
-          "px:7d593ed429f44ea1",
-          "b044696731865e85",
+          "15fd0d1e6a37097a",
           "17d828b58581e73e",
-          "1e1f8d95395f6a00",
+          "62b928a380aae540",
           "3712d3408f89530c"
         ]
       },
       "out/copy.azw3": {
-        "header": "5fca12af9eba692d",
+        "header": "a34cc50310750804",
         "records": [
-          "cd929367e77a36c9",
-          "891f24c33cabd2ea",
-          "7208c8651904c8be",
-          "93cb1d824946ee88",
-          "6e340b9cffb37a98",
+          "ace9fc4c1fe4804d",
+          "83fd18ab27e8432f",
+          "4c0973f25e55642f",
           "cdbae062d186cf8b",
-          "1fa2f292826f7581",
+          "c252f1ac5bb35820",
           "540cc8e9015de791",
           "4cab30ce69cb85ee",
           "cb844a7b52af4f7f",
@@ -2270,12 +2043,11 @@
           "38bb1ffddcf2a4ec",
           "8772cc799ca70378",
           "ac2b0609989d50d8",
-          "cd3517aa4a74c8f5",
+          "577bedebe066a27c",
           "e4259213b4a0593b",
-          "px:7d593ed429f44ea1",
-          "b044696731865e85",
+          "15fd0d1e6a37097a",
           "17d828b58581e73e",
-          "1e1f8d95395f6a00",
+          "62b928a380aae540",
           "3712d3408f89530c"
         ]
       }

@@ -90,6 +90,9 @@ private = { ignore = true }
 multiple-versions = "allow"
 wildcards = "deny"
 allow-wildcard-paths = true
+# Decoders for picture formats Method Reader leaves out (sp-pdf's images.rs).
+# hayro-syntax brings them with its "images" feature, which sp-pdf turns off.
+deny = [{ crate = "hayro-jpeg2000" }, { crate = "hayro-jbig2" }, { crate = "hayro-ccitt" }]
 
 [sources]
 unknown-registry = "deny"

@@ -38,6 +38,20 @@ pub enum UVal {
     Num(u32),
 }
 
+/// The highest character code or CID a font can be asked for.
+const MAX_CODE: i64 = 0xffff;
+
+/// What setting one code's width spends of the document's work.
+const CODE_COST: u64 = 24;
+
+/// The codes of a `start..=end` range, as far as codes go, each paid for out
+/// of the document's work.
+fn paid_codes(xref: &XRef<'_>, start: f64, end: f64) -> impl Iterator<Item = u32> {
+    let first = start.max(0.0).min(MAX_CODE as f64 + 1.0) as u32;
+    let past = (end.max(-1.0).min(MAX_CODE as f64) + 1.0) as u32;
+    (first..past).take_while(|_| xref.spend(CODE_COST))
+}
+
 #[derive(Clone, Debug)]
 pub enum ToUnicode {
     Map { map: BTreeMap<u32, UVal>, len: u64 },
@@ -86,8 +100,9 @@ impl ToUnicode {
                 }
             }
             ToUnicode::Identity { first, last } => {
-                let mut i = *first;
-                while i <= *last {
+                // Codes are two bytes at most, whatever the font says.
+                let mut i = (*first).max(0);
+                while i <= (*last).min(MAX_CODE) {
                     f(i as u32, i as u32);
                     i += 1;
                 }
@@ -189,25 +204,27 @@ impl Font {
         }
     }
 
-    /// `charsToGlyphs`. `chars` holds the string's char codes.
-    pub fn chars_to_glyphs(&self, chars: &[u16]) -> Vec<Glyph> {
-        if self.error {
-            return Vec::new();
-        }
-        let mut glyphs = Vec::new();
-        if let Some(cmap) = &self.cmap {
-            let mut i = 0;
-            while i < chars.len() {
-                let (charcode, length) = cmap.read_char_code(chars, i);
-                i += length;
-                glyphs.push(self.char_to_glyph(charcode));
+    /// `charsToGlyphs`, one at a time: `chars` holds the string's char codes,
+    /// and a string can be as long as the page's content. Each glyph is paid
+    /// for out of the document's work, and they stop when it is spent.
+    pub fn chars_to_glyphs<'a>(
+        &'a self,
+        xref: &'a XRef<'_>,
+        chars: &'a [u16],
+    ) -> impl Iterator<Item = Glyph> + 'a {
+        let mut i = 0;
+        std::iter::from_fn(move || {
+            if self.error || i >= chars.len() {
+                return None;
             }
-        } else {
-            for &c in chars {
-                glyphs.push(self.char_to_glyph(c as u32));
-            }
-        }
-        glyphs
+            let (charcode, length) = match &self.cmap {
+                Some(cmap) => cmap.read_char_code(chars, i),
+                None => (u32::from(chars[i]), 1),
+            };
+            i += length;
+            let glyph = self.char_to_glyph(charcode);
+            xref.spend(16 + glyph.unicode.len() as u64).then_some(glyph)
+        })
     }
 
     fn space_width(&self) -> f64 {
@@ -593,6 +610,9 @@ impl FontLoader {
         {
             return t.clone();
         }
+        if xref.must_stop(0) {
+            return Self::error_font();
+        }
         let pre = match pre_evaluate_font(xref, &dict) {
             Ok(p) => p,
             Err(_) => return Self::error_font(),
@@ -628,6 +648,7 @@ impl FontLoader {
             Ok(f) => f,
             Err(_) => Font::error_font(),
         };
+        xref.spend(1024 + font.to_font_char.len() as u64 * 16);
         self.loads += 1;
         let t = Rc::new(Translated {
             loaded_name,
@@ -948,7 +969,7 @@ fn translate_font(xref: &XRef<'_>, pre: &PreEvaluated) -> Result<Font, Failed> {
             Obj::Name(n) => cmap::create_built_in_cmap(n).map_err(|_| Failed)?,
             Obj::Stream(s) => {
                 let bytes = xref.stream_bytes(s).unwrap_or_default();
-                cmap::parse_cmap(&bytes).map_err(|_| Failed)?
+                xref.parse_cmap(&bytes).map_err(|_| Failed)?
             }
             _ => return Err(Failed),
         };
@@ -1143,7 +1164,7 @@ fn read_to_unicode(xref: &XRef<'_>, o: &Obj) -> Result<Option<ToUnicode>, Failed
         }
         Obj::Stream(s) => {
             let bytes = xref.stream_bytes(s).unwrap_or_default();
-            let cm = match cmap::parse_cmap(&bytes) {
+            let cm = match xref.parse_cmap(&bytes) {
                 Ok(c) => c,
                 Err(_) => return Ok(None),
             };
@@ -1393,6 +1414,9 @@ fn extract_widths(xref: &XRef<'_>, dict: &Dict, descriptor: &Dict, p: &mut Props
                 };
                 match &code {
                     Obj::Array(a) => {
+                        if !xref.spend(a.len() as u64 * CODE_COST) {
+                            break;
+                        }
                         for c in a.iter() {
                             if let Some(w) = xref.resolve(c).num()
                                 && start >= 0.0
@@ -1407,12 +1431,8 @@ fn extract_widths(xref: &XRef<'_>, dict: &Dict, descriptor: &Dict, p: &mut Props
                         i += 1;
                         let w = widths.get(i).map(|x| xref.resolve(x));
                         if let Some(w) = w.and_then(|w| w.num()) {
-                            let mut j = start;
-                            while j <= end {
-                                if j >= 0.0 {
-                                    glyphs_widths.insert(j as u32, w);
-                                }
-                                j += 1.0;
+                            for code in paid_codes(xref, start, end) {
+                                glyphs_widths.insert(code, w);
                             }
                         }
                     }
@@ -1443,6 +1463,9 @@ fn extract_widths(xref: &XRef<'_>, dict: &Dict, descriptor: &Dict, p: &mut Props
                     };
                     match &code {
                         Obj::Array(a) => {
+                            if !xref.spend(a.len() as u64 * CODE_COST) {
+                                break;
+                            }
                             let mut j = 0;
                             while j < a.len() {
                                 let vm = [
@@ -1470,12 +1493,8 @@ fn extract_widths(xref: &XRef<'_>, dict: &Dict, descriptor: &Dict, p: &mut Props
                             i += 3;
                             if let [Some(Obj::Num(a0)), Some(Obj::Num(a1)), Some(Obj::Num(a2))] = vm
                             {
-                                let mut j = start;
-                                while j <= end {
-                                    if j >= 0.0 {
-                                        vmetrics.insert(j as u32, [a0, a1, a2]);
-                                    }
-                                    j += 1.0;
+                                for code in paid_codes(xref, start, end) {
+                                    vmetrics.insert(code, [a0, a1, a2]);
                                 }
                             }
                         }
@@ -1486,6 +1505,7 @@ fn extract_widths(xref: &XRef<'_>, dict: &Dict, descriptor: &Dict, p: &mut Props
             }
         }
     } else if let Obj::Array(widths) = xref.get(dict, "Widths") {
+        xref.spend(widths.len() as u64 * CODE_COST);
         for (j, w) in (p.first_char..).zip(widths.iter()) {
             if let Some(n) = xref.resolve(w).num()
                 && j >= 0

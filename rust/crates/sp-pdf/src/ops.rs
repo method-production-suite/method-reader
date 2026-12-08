@@ -5,7 +5,7 @@
 //! to the next operator, missing ones borrowed back), the same refusal past
 //! 33 operands, and the same q/Q/cm bookkeeping done while reading.
 
-use crate::lexer::{FormatError, Parser, Tok};
+use crate::lexer::{FormatError, PARSER_MAX_OBJECTS, Parser, Tok};
 use crate::obj::Obj;
 
 /// pdf.js `OPS`, the ones a content stream can produce.
@@ -249,6 +249,8 @@ const MAX_INVALID_PATH_OPS: usize = 10;
 pub struct Preprocessor<'a> {
     pub parser: Parser<'a>,
     non_processed_args: Vec<Obj>,
+    /// At most how many objects those hold.
+    left_over_objects: usize,
     is_path_op: bool,
     num_invalid_path_ops: usize,
 }
@@ -258,17 +260,28 @@ impl<'a> Preprocessor<'a> {
         Ok(Self {
             parser: Parser::new(data)?,
             non_processed_args: Vec::new(),
+            left_over_objects: 0,
             is_path_op: false,
             num_invalid_path_ops: 0,
         })
+    }
+
+    /// How many operands no operator has taken yet.
+    pub fn left_over(&self) -> usize {
+        self.non_processed_args.len()
     }
 
     /// `read(operation)`. `Ok(None)` at the end of the stream; `Err` where
     /// pdf.js throws, which ends the stream for its callers.
     pub fn read(&mut self, hooks: &mut dyn StateHooks) -> Result<Option<Operation>, FormatError> {
         let mut args: Vec<Obj> = Vec::new();
+        let before = self.parser.made;
         loop {
             let obj = self.parser.get_obj()?;
+            let made = self.parser.made - before;
+            if made > PARSER_MAX_OBJECTS {
+                return Err(FormatError);
+            }
             match obj {
                 Tok::Eof => return Ok(None),
                 Tok::Obj(Obj::Cmd(c)) => {
@@ -285,6 +298,15 @@ impl<'a> Preprocessor<'a> {
                     self.is_path_op = fn_.is_path_op();
                     if !spec.variable_args {
                         if args_length != num_args {
+                            if args_length > num_args {
+                                // pdf.js keeps them all. They are taken latest
+                                // first, so past this many the old ones go.
+                                self.left_over_objects += made;
+                                if self.left_over_objects > PARSER_MAX_OBJECTS {
+                                    self.non_processed_args.clear();
+                                    self.left_over_objects = made;
+                                }
+                            }
                             while args_length > num_args {
                                 self.non_processed_args.push(args.remove(0));
                                 args_length -= 1;

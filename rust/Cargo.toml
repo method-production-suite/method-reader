@@ -1,11 +1,12 @@
 [workspace]
 resolver = "2"
 members = ["crates/*"]
+exclude = ["fuzz", "vendor"]
 
 [workspace.package]
 edition = "2024"
 license = "MIT OR Apache-2.0"
-version = "1.2.2"
+version = "1.3.0"
 rust-version = "1.96"
 
 [workspace.lints.rust]
@@ -81,3 +82,9 @@ opt-level = 3
 
 [profile.dev.package.sp-pdf]
 opt-level = 3
+
+# hayro-syntax 0.9.0 with limits on what a PDF's streams may decode to
+# (vendor/hayro-syntax/src/limits.rs), which the published crate has none of.
+# Goes when a release has them.
+[patch.crates-io]
+hayro-syntax = { path = "vendor/hayro-syntax" }

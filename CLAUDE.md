@@ -189,9 +189,9 @@ The crates, in the order a conversion passes through them (each one's
   picture's pixels are fetched only as the parser reaches it
   (`image_fact`), inside the picture budget, which is wall-clock (so the
   workspace builds the pixel crates at opt-level 3 even in tests). Font
-  names come from the operator walk, which style detection needs. The JPEG
-  2000 decoder is compiled in (hayro-jpeg2000): there is no decoder folder
-  to find at run time. Exact numbers matter: JSON reads use serde_json's
+  names come from the operator walk, which style detection needs. Pictures
+  stored as JPEG 2000, JBIG2 or CCITT are left out, with a warning, and no
+  decoder for them is compiled in (deny.toml bans them). Exact numbers matter: JSON reads use serde_json's
   `float_roundtrip`.
 - **The TypeScript is the answer key, frozen.** rust/oracle/ holds what the
   TypeScript engine made of each committed fixture, stage by stage, and
@@ -226,9 +226,9 @@ The crates, in the order a conversion passes through them (each one's
   to its one governing threshold stated in the fixture generator
   (`rust/crates/xtask/src/fixture/`). Height and area are pinned only by
   hand-built candidates in `sp-parser/tests/artwork.rs`. **`jpx.pdf`** pins
-  the JPEG 2000 decoder: its one lossless picture must decode pixel for
-  pixel (`sp-pdf/tests/jpx.rs`), and `cargo xtask smoke-cli` converts it
-  with each CLI it smokes. All seven regenerate from
+  a picture left out: its one JPEG 2000 picture must not come through, and
+  the book must say so (`sp-pdf/tests/jpx.rs`, and `cargo xtask smoke-cli`
+  with each CLI it smokes). All seven regenerate from
   `cargo xtask make-fixture`, and `xtask/tests/fixture.rs` fails if any but
   `torture.pdf` stops reproducing byte-for-byte.
 - No test may read or write the real app settings file or the real Calibre

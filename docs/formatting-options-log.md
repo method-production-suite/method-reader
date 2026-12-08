@@ -1598,15 +1598,13 @@ engine needs to change.
   dual-dialogue region follows the LEFT speech, because the right column's y
   restarts at the top of the exchange (#10a). Both speeches survive, and
   fountain-js still reads one exchange.
-- **JPEG 2000, JBIG2 and CCITT** were decoded by modules pdf.js loaded from
-  OUTSIDE its bundle, which the TypeScript engine had to unpack into a temp
-  folder. Since the Rust cutover the decoders are compiled into
-  `rust/crates/sp-pdf` (`images.rs`: JPEG 2000 through hayro-jpeg2000, JBIG2
-  and CCITT through hayro-syntax), so there is no folder to fail.
-  `tests/fixtures/jpx.pdf` is the guard: `rust/crates/sp-pdf/tests/jpx.rs`
-  decodes its picture pixel for pixel, and `cargo xtask smoke-cli` converts
-  it with the CLI it smokes and requires `imageCount` 1 (the release CLI on
-  the weekly full build, in full.yml).
+- **JPEG 2000, JBIG2 and CCITT pictures are left out** (the owner,
+  2026-12-06), and the book's warning says how many could not be read. A
+  JPEG masked by one of them is left out with it. Scripts rarely hold any of
+  the three; a scan is usually made of them, and is refused as a scan before
+  any picture is looked at. `tests/fixtures/jpx.pdf` is the guard:
+  `rust/crates/sp-pdf/tests/jpx.rs`, `sp-engine/tests/left_out_pictures.rs`
+  and `cargo xtask smoke-cli` hold it, and deny.toml keeps the decoders out.
 - **Provenance of the numbers.** Every threshold was chosen by eye from the
   August design on 2026-08-06, against no real script, then **audited against
   the private corpus on 2026-08-12 (commit `1337863`), and none moved.** Seven

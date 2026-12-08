@@ -812,7 +812,7 @@ fn the_crate_age_script_is_compared_with_method_libs_and_runs_alone() {
             }
         }
     }
-    assert_eq!(runs, 4);
+    assert_eq!(runs, 5);
     let cooldown = &workflow("checks.yml")["jobs"]["cooldown"]["steps"];
     let at = |what: &str| {
         cooldown

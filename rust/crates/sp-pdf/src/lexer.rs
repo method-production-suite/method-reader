@@ -5,6 +5,7 @@
 //! errors and all, because what a malformed stream yields (where it stops,
 //! which tokens survive) decides which text items exist.
 
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use crate::obj::{Dict, Obj, Stream, StreamSource, latin1};
@@ -458,15 +459,37 @@ fn cmd(s: &str) -> Tok {
     Tok::Obj(Obj::Cmd(Rc::from(s)))
 }
 
+/// How deep arrays, dictionaries and inline images may nest in a content stream. Real ones
+/// nest two or three; without a limit the recursion overflows the stack,
+/// which ends the process. Past it the content is malformed (`FormatError`).
+pub const PARSER_MAX_DEPTH: usize = 256;
+
+/// How many objects one operator's operands may hold between them, at any
+/// depth. A line of text set letter by letter has some hundreds.
+pub const PARSER_MAX_OBJECTS: usize = 1 << 16;
+
+/// How many keys a dictionary in a content stream may have. Each is looked
+/// for among the rest as it is set; a real one has a few.
+pub const PARSER_MAX_KEYS: usize = 4096;
+
 /// An inline image's bytes, its dictionary, and pdf.js's cache key for it.
 pub struct Parser<'a> {
     pub lexer: Lexer<'a>,
     buf1: Tok,
     buf2: Tok,
-    image_cache: Vec<(Vec<u8>, Rc<Stream>)>,
+    image_cache: HashMap<Vec<u8>, Rc<Stream>>,
     image_id: u32,
+    /// Arrays, dictionaries and inline images open now ([`PARSER_MAX_DEPTH`]).
+    depth: usize,
+    /// Objects read so far for the operand being read.
+    objects: usize,
+    /// Objects read so far in all.
+    pub made: usize,
+    /// What the inline images read so far take to keep, each counted once
+    /// however often it is drawn.
+    pub inline_image_cost: u64,
     /// Per inline image stream (by pointer): its pdf.js cacheKey.
-    pub inline_keys: Vec<(*const Stream, String)>,
+    pub inline_keys: HashMap<*const Stream, String>,
 }
 
 impl<'a> Parser<'a> {
@@ -478,9 +501,13 @@ impl<'a> Parser<'a> {
             lexer,
             buf1,
             buf2,
-            image_cache: Vec::new(),
+            image_cache: HashMap::new(),
             image_id: 0,
-            inline_keys: Vec::new(),
+            depth: 0,
+            objects: 0,
+            made: 0,
+            inline_image_cost: 0,
+            inline_keys: HashMap::new(),
         })
     }
 
@@ -497,6 +524,27 @@ impl<'a> Parser<'a> {
     }
 
     pub fn get_obj(&mut self) -> Result<Tok, FormatError> {
+        if self.depth == 0 {
+            self.objects = 0;
+        }
+        self.objects += 1;
+        self.made += 1;
+        if self.objects > PARSER_MAX_OBJECTS {
+            return Err(FormatError);
+        }
+        if !["[", "<<", "BI"].iter().any(|c| self.buf1.is_cmd(c)) {
+            return self.get_obj_inner();
+        }
+        if self.depth >= PARSER_MAX_DEPTH {
+            return Err(FormatError);
+        }
+        self.depth += 1;
+        let got = self.get_obj_inner();
+        self.depth -= 1;
+        got
+    }
+
+    fn get_obj_inner(&mut self) -> Result<Tok, FormatError> {
         let buf1 = self.buf1.clone();
         self.shift()?;
         if let Tok::Obj(Obj::Cmd(c)) = &buf1 {
@@ -532,6 +580,9 @@ impl<'a> Parser<'a> {
                         }
                         if let Tok::Obj(o) = self.get_obj()? {
                             dict.set(&key, o);
+                            if dict.entries.len() > PARSER_MAX_KEYS {
+                                return Err(FormatError);
+                            }
                         }
                     }
                     if matches!(self.buf1, Tok::Eof) {
@@ -804,6 +855,7 @@ impl<'a> Parser<'a> {
     }
 
     fn make_inline_image(&mut self) -> Result<Rc<Stream>, FormatError> {
+        let made = self.made;
         let mut dict = Dict::default();
         while !self.buf1.is_cmd("ID") && !matches!(self.buf1, Tok::Eof) {
             let key = match &self.buf1 {
@@ -816,6 +868,9 @@ impl<'a> Parser<'a> {
             }
             if let Tok::Obj(o) = self.get_obj()? {
                 dict.set(&key, o);
+                if dict.entries.len() > PARSER_MAX_KEYS {
+                    return Err(FormatError);
+                }
             }
         }
         let mut dict_length: isize = 0;
@@ -844,7 +899,7 @@ impl<'a> Parser<'a> {
             let e = (b + dict_length as usize + length).min(data.len());
             let mut key = data[b.min(e)..e].to_vec();
             key.extend_from_slice(&(e - b).to_le_bytes());
-            if let Some((_, s)) = self.image_cache.iter().find(|(k, _)| *k == key) {
+            if let Some(s) = self.image_cache.get(&key) {
                 let s = s.clone();
                 self.buf2 = cmd("EI");
                 self.shift()?;
@@ -852,6 +907,8 @@ impl<'a> Parser<'a> {
             }
             cache_key = Some(key);
         }
+        self.inline_image_cost += crate::obj::INLINE_IMAGE_COST
+            + (self.made - made) as u64 * crate::obj::INLINE_IMAGE_OBJECT_COST;
         let stream = Rc::new(Stream {
             dict: Rc::new(dict),
             source: StreamSource::Inline(bytes),
@@ -859,8 +916,8 @@ impl<'a> Parser<'a> {
         if let Some(key) = cache_key {
             self.image_id += 1;
             self.inline_keys
-                .push((Rc::as_ptr(&stream), format!("inline_img_{}", self.image_id)));
-            self.image_cache.push((key, stream.clone()));
+                .insert(Rc::as_ptr(&stream), format!("inline_img_{}", self.image_id));
+            self.image_cache.insert(key, stream.clone());
         }
         self.buf2 = cmd("EI");
         self.shift()?;

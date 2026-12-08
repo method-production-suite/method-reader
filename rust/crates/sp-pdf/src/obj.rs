@@ -8,9 +8,10 @@
 //! indirect reference stays a reference until something asks for it with
 //! `get`, exactly as pdf.js's `Dict.get` / `Dict.getRaw` split works.
 
-use std::cell::RefCell;
+use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::time::{Duration, Instant};
 
 use hayro_syntax::object::{MaybeRef, Object, ObjectIdentifier};
 
@@ -150,24 +151,45 @@ pub struct Dict {
     pub entries: Vec<(Rc<str>, Obj)>,
     /// The indirect object this dictionary is, when it is one.
     pub obj_id: Option<Ref>,
+    /// Where each key is in `entries`, made once there are enough to search.
+    index: OnceCell<HashMap<Rc<str>, usize>>,
 }
 
 impl Dict {
+    /// Few enough entries to look through one by one.
+    const FEW: usize = 32;
+
+    fn position(&self, key: &str) -> Option<usize> {
+        let one_by_one = || self.entries.iter().position(|(k, _)| &**k == key);
+        if self.entries.len() <= Self::FEW {
+            return one_by_one();
+        }
+        let index = self.index.get_or_init(|| {
+            let keys = self.entries.iter().enumerate().rev();
+            keys.map(|(i, (k, _))| (k.clone(), i)).collect()
+        });
+        // `entries` is open to all, so it may have changed since.
+        if index.len() != self.entries.len() {
+            return one_by_one();
+        }
+        index.get(key).copied()
+    }
     pub fn get_raw(&self, key: &str) -> Option<&Obj> {
-        self.entries
-            .iter()
-            .find(|(k, _)| &**k == key)
-            .map(|(_, v)| v)
+        self.position(key).map(|i| &self.entries[i].1)
     }
     pub fn has(&self, key: &str) -> bool {
-        self.get_raw(key).is_some()
+        self.position(key).is_some()
     }
     pub fn set(&mut self, key: &str, value: Obj) {
-        if let Some(e) = self.entries.iter_mut().find(|(k, _)| &**k == key) {
-            e.1 = value;
-        } else {
-            self.entries.push((Rc::from(key), value));
+        if let Some(i) = self.position(key) {
+            self.entries[i].1 = value;
+            return;
         }
+        let key: Rc<str> = Rc::from(key);
+        if let Some(index) = self.index.get_mut() {
+            index.insert(key.clone(), self.entries.len());
+        }
+        self.entries.push((key, value));
     }
 }
 
@@ -202,14 +224,109 @@ pub fn latin1(bytes: &[u8]) -> String {
 pub struct XRef<'p> {
     pdf: &'p hayro_syntax::Pdf,
     cache: RefCell<HashMap<Ref, Obj>>,
+    /// What the document's CMaps have left to spend.
+    cmap_budget: Cell<u64>,
+    /// What is left of [`WORK_BUDGET`].
+    work: Cell<u64>,
+    /// When reading pages has to end, and whether it has.
+    deadline: Instant,
+    time_up: Cell<bool>,
+    /// Whether a limit has left part of the document unread.
+    limit_hit: Cell<bool>,
 }
+
+/// What reading one document's pages may spend, in bytes: what its streams
+/// unpack to, its content streams each time one is run ([`RUN_COST`] a run),
+/// and roughly what is kept of them. A form or pattern may run others, and
+/// those others again, so the file's own size is no limit. Pictures are not
+/// in it: they have limits of their own.
+pub const WORK_BUDGET: u64 = 512 << 20;
+
+/// How long reading one document's pages may take. [`WORK_BUDGET`] is what
+/// should stop it; this is for work that budget does not count. A whole
+/// script takes well under a second.
+pub const READ_TIME: Duration = Duration::from_secs(60);
+
+/// What running a content stream spends, besides its length.
+pub const RUN_COST: u64 = 4096;
+
+/// What keeping one inline image spends, besides what its dictionary holds.
+pub const INLINE_IMAGE_COST: u64 = 1024;
+
+/// What each object in its dictionary, at any depth, spends.
+pub const INLINE_IMAGE_OBJECT_COST: u64 = 192;
+
+/// How many saved states (`q`) a content stream may leave unrestored at
+/// once. A real one saves a few deep.
+pub const MAX_SAVES: usize = 10_000;
 
 impl<'p> XRef<'p> {
     pub fn new(pdf: &'p hayro_syntax::Pdf) -> Self {
+        Self::within(pdf, READ_TIME)
+    }
+
+    /// [`Self::new`], with this long to read the pages.
+    pub fn within(pdf: &'p hayro_syntax::Pdf, time: Duration) -> Self {
         Self {
             pdf,
             cache: RefCell::new(HashMap::new()),
+            cmap_budget: Cell::new(crate::cmap::CMAP_BUDGET),
+            work: Cell::new(WORK_BUDGET),
+            deadline: Instant::now() + time,
+            time_up: Cell::new(false),
+            limit_hit: Cell::new(false),
         }
+    }
+
+    /// An embedded CMap, read within what the document's CMaps have left.
+    pub fn parse_cmap(&self, data: &[u8]) -> Result<crate::cmap::CMap, crate::cmap::CMapError> {
+        let mut left = self.cmap_budget.get();
+        let read = crate::cmap::parse_cmap_within(data, &mut left);
+        self.cmap_budget.set(left);
+        if matches!(read, Err(crate::cmap::CMapError::TooLarge)) {
+            self.limit_hit.set(true);
+        }
+        read
+    }
+
+    /// Spend `n` of the document's [`WORK_BUDGET`]. False when that was the
+    /// end of it: nothing more is read.
+    pub fn spend(&self, n: u64) -> bool {
+        let left = self.work.get().saturating_sub(n);
+        self.work.set(left);
+        if left == 0 {
+            self.limit_hit.set(true);
+        }
+        left > 0
+    }
+
+    /// Whether a page's content has to stop here: the work is spent, the
+    /// time is up, or it has `saves` states saved.
+    pub fn must_stop(&self, saves: usize) -> bool {
+        if saves > MAX_SAVES {
+            self.limit_hit.set(true);
+        }
+        if !self.time_up.get() && Instant::now() >= self.deadline {
+            self.time_up.set(true);
+            self.limit_hit.set(true);
+        }
+        saves > MAX_SAVES || self.time_up.get() || self.work.get() == 0
+    }
+
+    /// What the document's pages have spent of [`WORK_BUDGET`].
+    pub fn work_spent(&self) -> u64 {
+        WORK_BUDGET - self.work.get()
+    }
+
+    /// What the document's CMaps have spent of their budget.
+    pub fn cmap_spent(&self) -> u64 {
+        crate::cmap::CMAP_BUDGET - self.cmap_budget.get()
+    }
+
+    /// Whether a limit has left part of the document unread, so what was
+    /// read may be wrong.
+    pub fn limit_hit(&self) -> bool {
+        self.limit_hit.get() || hayro_syntax::limits::hit()
     }
 
     pub fn pdf(&self) -> &'p hayro_syntax::Pdf {
@@ -263,14 +380,35 @@ impl<'p> XRef<'p> {
 
     /// A stream's decoded bytes. `None` when hayro could not decode it,
     /// which is what pdf.js's best-effort streams also arrive at as empty.
+    /// `None` too once the document's work is spent; see [`WORK_BUDGET`].
     pub fn stream_bytes(&self, s: &Stream) -> Option<Vec<u8>> {
+        if self.must_stop(0) {
+            return None;
+        }
+        // What every filter made on the way counts, not only the last.
+        let before = hayro_syntax::limits::produced();
+        let bytes = self.picture_bytes(s);
+        let made = hayro_syntax::limits::produced().wrapping_sub(before);
+        // A stream that fails is no cheaper than reading it.
+        let read = match &bytes {
+            Some(b) => b.len(),
+            None => self.stream_raw(s).map_or(0, |b| b.len()),
+        };
+        self.spend(made.max(read).max(1024) as u64)
+            .then_some(bytes)?
+    }
+
+    /// [`Self::stream_bytes`] for a picture, which spends none of the work.
+    pub fn picture_bytes(&self, s: &Stream) -> Option<Vec<u8>> {
         match &s.source {
             StreamSource::Indirect(r) => {
                 let st = self
                     .pdf
                     .xref()
                     .get::<hayro_syntax::object::Stream<'_>>(r.id()?)?;
-                st.decoded().ok().map(|c| c.into_owned())
+                // Not `decoded()`: it would run a picture's decoder on any
+                // stream that names one, past the limits images.rs sets.
+                st.decoded_data().ok().map(|c| c.into_owned())
             }
             StreamSource::Inline(_) => None,
         }
@@ -307,6 +445,7 @@ fn convert_dict(d: &hayro_syntax::object::Dict<'_>, depth: usize, id: Option<Ref
         // Only the indirect object itself carries an id. hayro's own
         // `obj_id` on a nested dictionary names the object it sits in.
         obj_id: id,
+        ..Default::default()
     };
     if depth >= MAX_DEPTH {
         return out;
@@ -315,12 +454,7 @@ fn convert_dict(d: &hayro_syntax::object::Dict<'_>, depth: usize, id: Option<Ref
     // and it sorts by name, where pdf.js keeps the file's order.
     let mut keys: Vec<Vec<u8>> = d.keys().map(|k| k.as_ref().to_vec()).collect();
     let order = key_order(d.data());
-    keys.sort_by_key(|k| {
-        (
-            order.iter().position(|o| o == k).unwrap_or(usize::MAX),
-            k.clone(),
-        )
-    });
+    keys.sort_by_key(|k| (order.get(k).copied().unwrap_or(usize::MAX), k.clone()));
     for k in keys {
         if let Some(v) = d.get_raw::<Object<'_>>(&k) {
             out.entries
@@ -330,10 +464,10 @@ fn convert_dict(d: &hayro_syntax::object::Dict<'_>, depth: usize, id: Option<Ref
     out
 }
 
-/// The order a dictionary's keys appear in its bytes, first occurrence
-/// first. Values are skipped one object at a time (a reference is three
+/// Where each of a dictionary's keys first appears in its bytes: 0 for the
+/// first key, and so on. Values are skipped one object at a time (a reference is three
 /// tokens), so a name used as a value is never taken for a key.
-fn key_order(data: &[u8]) -> Vec<Vec<u8>> {
+fn key_order(data: &[u8]) -> HashMap<Vec<u8>, usize> {
     use crate::lexer::{Lexer, Tok};
     let mut toks: Vec<Obj> = Vec::new();
     let mut lexer = Lexer::new(data, false);
@@ -398,7 +532,7 @@ fn key_order(data: &[u8]) -> Vec<Vec<u8>> {
         }
         i + 1
     }
-    let mut out: Vec<Vec<u8>> = Vec::new();
+    let mut out: HashMap<Vec<u8>, usize> = HashMap::new();
     while let Some(t) = toks.get(i) {
         if is_cmd(t, ">>") {
             break;
@@ -406,9 +540,8 @@ fn key_order(data: &[u8]) -> Vec<Vec<u8>> {
         match t {
             Obj::Name(n) => {
                 let k: Vec<u8> = n.chars().map(|c| c as u32 as u8).collect();
-                if !out.contains(&k) {
-                    out.push(k);
-                }
+                let next = out.len();
+                out.entry(k).or_insert(next);
                 i = skip_value(&toks, i + 1);
             }
             _ => i += 1,
