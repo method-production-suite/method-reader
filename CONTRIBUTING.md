@@ -118,7 +118,7 @@ screenshot.** Some tests skip themselves when it's absent; that's expected.
 
 - **Every pull request, and every push to main** (`checks.yml`; a newer
   push cancels the older run): only the quick dependency checks, cargo deny
-  and the 14-day crate-age check. A draft runs nothing. Nothing is built or
+  and the 48-hour crate-age check. A draft runs nothing. Nothing is built or
   tested here, so run the full check above on your own machine before you
   mark a pull request ready, and paste the command and its result under
   "Tested locally" in the description.

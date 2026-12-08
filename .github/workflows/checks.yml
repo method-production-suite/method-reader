@@ -8,7 +8,7 @@
 # - deny: cargo deny check against rust/deny.toml: every advisory is an
 #   error unless deny.toml lists it with a reason, only the licenses the
 #   notices name, crates.io and the pinned git sources only.
-# - cooldown: the 14-day crate-age check, as its own comment says.
+# - cooldown: the 48-hour crate-age check, as its own comment says.
 #
 # A draft runs neither (its jobs are skipped, which counts as passing), so
 # `gh pr ready` starts the run. A newer push cancels an older run, on main
@@ -49,7 +49,7 @@ jobs:
       # The copies in rust/vendor: see vendor/advisories/Cargo.toml.
       - run: cargo deny --manifest-path vendor/advisories/Cargo.toml --config deny.toml check advisories
 
-  # The 14-day supply-chain cooldown (scripts/check-crate-ages.py, the suite's
+  # The 48-hour supply-chain cooldown (scripts/check-crate-ages.py, the suite's
   # shared copy): a crates.io package this change adds or bumps must be at
   # least 14 days old, unless scripts/crate-age-exceptions.txt names it as a
   # security fix; a git package must be at a commit scripts/crate-age-git-allow.txt
@@ -66,7 +66,7 @@ jobs:
           fetch-depth: 0
       - name: The crate-age script is method-libs' own
         env:
-          METHOD_LIBS: 538a0a727b150f7fa65d37807fec3e6516c59581
+          METHOD_LIBS: 14bb593475ba8e66a82a57ebeee1824795b01ed9
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail

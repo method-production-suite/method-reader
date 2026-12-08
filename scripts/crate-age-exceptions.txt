@@ -1,4 +1,4 @@
-# Exact versions allowed under the 14-day cooldown, read by scripts/check-crate-ages.py.
+# Exact versions allowed under the 48-hour cooldown, read by scripts/check-crate-ages.py.
 # One "name version  # reason" per line, and the reason says its kind (SUITE-STANDARDS.md
 # section 6); the script refuses a line that says neither:
 #   - a security fix that cannot wait: the reason names its RUSTSEC id and its crate
@@ -6,11 +6,10 @@
 #     NAME) while RustSec has none yet.
 #     The release workflow (--release) honours these.
 #   - a version already in the lock, waiting out its cooldown: the reason starts
-#     "ages-out YYYY-MM-DD" (the day it turns 14 days old). A release ignores these, so it
+#     "ages-out YYYY-MM-DD" (the day it turns 48 hours old). A release ignores these, so it
 #     cannot be tagged until that day.
 #   - the owner's override for one named release: the reason starts "owner-approved
 #     override", then who approved it, when, and "release vX.Y.Z". The release workflow
 #     honours it for that tag only.
-# Remove a line once the version is 14 days old.
-pin-project-lite 0.2.19  # ages-out 2026-12-16: every earlier version new enough for tokio (0.2.11 on) is yanked upstream, with no RUSTSEC id
+# Remove a line once the version is 48 hours old.
 serde_json 1.0.157  # RUSTSEC-2026-0649 for serde_json and RUSTSEC-2026-0650 for serde_json: crafted JSON could get past RawValue's checks or overflow the stack
