@@ -8,7 +8,7 @@
 # - deny: cargo deny check against rust/deny.toml: every advisory is an
 #   error unless deny.toml lists it with a reason, only the licenses the
 #   notices name, crates.io and the pinned git sources only.
-# - cooldown: the 14-day crate-age check, as its own comment says.
+# - cooldown: the 48-hour crate-age check, as its own comment says.
 #
 # A draft runs neither (its jobs are skipped, which counts as passing), so
 # `gh pr ready` starts the run. A newer push cancels an older run, on main
@@ -47,7 +47,7 @@ jobs:
         run: command -v cargo-deny >/dev/null || cargo install cargo-deny --version 0.20.2 --locked
       - run: cargo deny check
 
-  # The 14-day supply-chain cooldown (scripts/check-crate-ages.py, the suite's
+  # The 48-hour supply-chain cooldown (scripts/check-crate-ages.py, the suite's
   # shared copy): a crates.io package this change adds or bumps must be at
   # least 14 days old, unless scripts/crate-age-exceptions.txt names it as a
   # security fix; a git package must be at a commit scripts/crate-age-git-allow.txt

@@ -68,7 +68,7 @@ jobs:
           fetch-depth: 0
       # SUITE-STANDARDS.md section 6: the WHOLE lock, not only what changed.
       # main may carry a young crate listed as "ages-out" while it waits out
-      # its 14 days, but no release ships one; a listed security fix (a
+      # its 48 hours, but no release ships one; a listed security fix (a
       # RUSTSEC id in its reason) may. First, before anything is built or
       # signed.
       # The rehearsal runs with the real signing secrets, so only from main:
@@ -81,7 +81,7 @@ jobs:
           set -euo pipefail
           [ "$REF" = refs/heads/main ] || {
             echo "::error::A rehearsal runs only from main, with reviewed code beside the signing keys. This run is on $REF."; exit 1; }
-      - name: Every locked crate is at least 14 days old, apart from security fixes
+      - name: Every locked crate is at least 48 hours old, apart from security fixes
         env:
           # On a rehearsal github.ref_name is main: the release it rehearses.
           TAG: ${{ inputs.rehearse_version && format('v{0}', inputs.rehearse_version) || github.ref_name }}

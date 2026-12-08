@@ -459,7 +459,7 @@ they are real settings, described above.
 
 GitHub builds and tests nothing on a pull request. Each pull request and
 each push to main runs only the quick dependency checks
-(`.github/workflows/checks.yml`): cargo deny, and the 14-day crate-age
+(`.github/workflows/checks.yml`): cargo deny, and the 48-hour crate-age
 check (only what changed on a pull request, the whole lock on main). So
 test on your own machine.
 

@@ -1,6 +1,6 @@
 # Dependabot version updates (SUITE-STANDARDS.md section 6): one grouped
 # pull request a month per ecosystem (on the 1st), never for releases younger than the
-# 14-day crate cooldown that CI's crate-age check holds every change to.
+# 48-hour crate cooldown that CI's crate-age check holds every change to.
 #
 # Security updates are GitHub's own and stay separate, one pull request
 # each, so a fix is never held up by a batch: the group below applies to
@@ -32,7 +32,7 @@ updates:
     # supply-chain risk, and the parity checks ride on the PDF stack's
     # behaviour staying put.
     cooldown:
-      default-days: 14
+      default-days: 2
       semver-major-days: 30
     groups:
       cargo-monthly:

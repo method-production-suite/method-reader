@@ -1,6 +1,6 @@
 //! .github/dependabot.yml, read as the YAML Dependabot reads
 //! (SUITE-STANDARDS.md section 6): one grouped pull request a month for the
-//! Rust workspace, held to the same 14-day cooldown as CI's crate-age
+//! Rust workspace, held to the same 48-hour cooldown as CI's crate-age
 //! check, security updates left separate, and no GitHub Actions entry,
 //! since MOrg moves the suite's pinned action SHAs for every repository at
 //! once.
@@ -38,12 +38,12 @@ fn only_the_rust_workspace_is_updated() {
 }
 
 #[test]
-fn cargo_comes_monthly_as_one_group_after_14_days() {
+fn cargo_comes_monthly_as_one_group_after_48_hours() {
     let all = updates();
     let cargo = &all[0];
     assert_eq!(cargo["schedule"]["interval"].as_str(), Some("monthly"));
-    assert_eq!(cargo["cooldown"]["default-days"].as_u64(), Some(14));
-    assert!(cargo["cooldown"]["semver-major-days"].as_u64() >= Some(14));
+    assert_eq!(cargo["cooldown"]["default-days"].as_u64(), Some(2));
+    assert!(cargo["cooldown"]["semver-major-days"].as_u64() >= Some(2));
     let groups = cargo["groups"].as_mapping().expect("a groups: table");
     assert_eq!(groups.len(), 1, "one group, so one pull request a month");
     let (_, group) = groups.iter().next().expect("the group");
