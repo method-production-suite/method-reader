@@ -52,7 +52,7 @@ blitz-html = { git = "https://github.com/DioxusLabs/blitz", rev = "45496d9288b06
 blitz-paint = { git = "https://github.com/DioxusLabs/blitz", rev = "45496d9288b063719ebeae4e0761273f7881b3d7", version = "0.3.0-beta.2" }
 blitz-traits = { git = "https://github.com/DioxusLabs/blitz", rev = "45496d9288b063719ebeae4e0761273f7881b3d7", version = "0.3.0-beta.2" }
 anyrender_vello_cpu = "0.18"
-parley = "0.12"
+parley = "0.13"
 data-url = "0.3"
 cpal = "0.18"
 # The suite's updater (transport, swap, restart, engine gate), and what
@@ -81,7 +81,7 @@ sp-engine.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 arboard = { version = "3.6", default-features = false }
-muda = "0.21"
+muda = "0.22"
 # Opens a dialog after winit's event handler has returned (host.rs).
 dispatch2 = "0.3"
 
@@ -92,4 +92,4 @@ dispatch2 = "0.3"
 # compile (the full run, 2026-11-02 onward). Asking 0.12 for dlopen too makes
 # the two agree. Goes when the two settle on one fontique.
 [target.'cfg(target_os = "linux")'.dependencies]
-fontique = { version = "0.12", default-features = false, features = ["fontconfig-dlopen"] }
+fontique = { version = "0.13", default-features = false, features = ["fontconfig-dlopen"] }
