@@ -51,7 +51,7 @@ jobs:
 
   # The 48-hour supply-chain cooldown (scripts/check-crate-ages.py, the suite's
   # shared copy): a crates.io package this change adds or bumps must be at
-  # least 14 days old, unless scripts/crate-age-exceptions.txt names it as a
+  # least 48 hours old, unless scripts/crate-age-exceptions.txt names it as a
   # security fix; a git package must be at a commit scripts/crate-age-git-allow.txt
   # lists. python3 -I, always: without it a file beside the script could
   # stand in for one of Python's own modules. A pull request checks only what it changed, against

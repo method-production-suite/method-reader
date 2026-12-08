@@ -274,7 +274,7 @@ In order. Each is one small pull request.
 - **Keeping the PDF reader's dependencies current.** The parser follows
   pdf.js 6.3.289 on purpose, so its numbers stay what the parser was tuned
   on, but the libraries that read untrusted PDFs and images are kept current
-  under the 14-day crate-age check and `cargo deny`.
+  under the 48-hour crate-age check and `cargo deny`.
 - **Other people's libraries, weighed against Method Reader's own**
   (2026-12-05), for reading PDFs, writing EPUBs, zip files and telling a
   dropped file's type. Popular, maintained crates count, as do the suite's
