@@ -191,5 +191,9 @@
       "where it opens and how it moves. A first open lands on the first scene, INT. ARCHIVE BASEMENT - NIGHT, past the generated title page; Go To lists every scene heading in order, and choosing one lands on it. Close the book on a later page and open it again: it comes back to that page",
       "the pictures. The storyboard panel, the map plate and the tall plate all show, each where the KFX shows it. The AZW3 keeps them as PNGs, which kindlegen never wrote; a missing picture or an empty box is the failure, and which one",
       "the layout the stylesheet asks for. The dialogue column sits indented from both sides, cues centered over it, and both dual dialogue exchanges read as two columns side by side. Keeps are not a finding here: the KF8 renderer ignores them (registry #8b), so a cue at the foot of a page is expected"
-    ] }
+    ] },
+
+  { "entry": "21", "title": "Centered lines, measured",
+    "covered": false,
+    "why": "not yet on a sheet: the torture fixture sets no centered line today (its parity rows are unchanged by this entry). Pinned by hand-built pages in sp-parser/tests/align.rs; a sheet is wanted before its first device pass" }
 ]

@@ -2037,6 +2037,60 @@ engine needs to change.
   `rust/crates/sp-mobi/src/writer.rs` (EXTH 201 and its check), `rust/crates/sp-engine/src/convert.rs`
   (`renderBooks`), `rust/crates/sp-model/src/options.rs`, `rust/crates/sp-cli/`, `rust/crates/sp-app/src/model/tune.rs`.
 
+### 21. Centered lines, measured (always on, no option; 2026-12-10)
+- **What:** a line the PDF set centered comes out centered. Until this entry
+  the parser had no notion of alignment at all: it read a line by where it
+  STARTS (its indent band), and a centered line starts wherever its length
+  puts it. Title cards, supers, text messages, signs, headlines and
+  countdown timers all came out flush left, and only the ones in a bigger
+  size looked deliberate (#18). The renderers already had Fountain's
+  `> centered <` token; nothing ever made one.
+- **How:** extraction records both edges of every line, as read (`RawLine.edges`,
+  never serialized, untouched by the layout pass that moves `indent`). After
+  classification (`sp-parser/src/align.rs`, step 5.65), the pass learns the
+  script's own text block from its action: the commonest left edge is the
+  margin, and the 90th percentile of the right edges of lines that start
+  there is the right margin. A line is centered when its middle sits within
+  3.5% of page width of that block's middle, it starts at least 1.5% right
+  of the margin, it does not start within 0.6% of the column the script sets
+  speech at, and (for a block of several lines) its lines do not all share
+  one left edge. Fewer than 20 action lines at the margin and nothing is
+  marked.
+- **What it marks:** action, a cue with nothing said under it (a sign or logo
+  in capitals at the cue's indent, which the serializer demotes to action
+  anyway), and one shape of "dialogue": a line in another size or face,
+  centered, right after a speech. That is a title card the speech band
+  swallowed, so it becomes centered action and ends the speech. A cue with
+  a speech under it, a parenthetical and an ordinary speech line are never
+  marked: their place on the page is the format's, and the renderers own it
+  (#2, #2b).
+- **Why the guards:** a full action line is "centered" trivially (the left
+  edge test); a speech line misread as action spans its column, whose middle
+  is near the page's (the speech column test, kept to the speech column only:
+  a short centered card on Letter starts within a point of the cue column);
+  an indented list shares a left edge (the column test). Text holding `<` or
+  `>` is left alone, because Fountain's centered syntax would eat them.
+- **Serialized** as `> text <` with any #18 note INSIDE the marks
+  (`> [[fmt: +2]] SUBSCRIBERS: 40K <`): fountain-js reads a block as centered
+  only when it opens with `>`. Emphasis survives.
+- **Rendering:** EPUB `p.centered` now carries the #18 classes, and the MOBI
+  `<center>` keeps emphasis and the size arm. The FDX and OSF writers already
+  mapped a centered token to a centered Action paragraph, so an editable
+  export gains the alignment too.
+- **Measured on the real corpus (2026-12-10):** of the five plain scripts,
+  four are byte-identical and one gains one line, a centered title card that
+  used to be flush left. A heavily designed script added to the local set
+  that day gains 51 centered lines, each checked against its page, and the
+  corpus audit is unchanged (no misread speech anywhere).
+- **Not yet:** right-aligned text that is not a transition, and text set
+  off-center on purpose (an attribution under an epigraph): both still come
+  out flush left. No device pass yet; `p.centered` itself is long shipped.
+- **Code:** `rust/crates/sp-parser/src/align.rs`, `rust/crates/sp-parser/src/extract.rs`
+  (`line_edges`), `rust/crates/sp-parser/src/lib.rs`, `rust/crates/sp-model/src/types.rs`
+  (`Align`, `RawLine.edges`), `rust/crates/sp-fountain/src/serialize.rs`,
+  `rust/crates/sp-epub/src/html.rs`, `rust/crates/sp-mobi/src/html.rs`. Tests:
+  `rust/crates/sp-parser/tests/align.rs`.
+
 ## Kindle files
 
 ### 20. Method Reader's own AZW3 (always on where KFX is not; 2026-10-10; beta until 2026-10-29)

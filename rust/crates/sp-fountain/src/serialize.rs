@@ -9,7 +9,7 @@
 use std::sync::LazyLock;
 
 use sp_model::{
-    ContdMode, DualDialogue, ElementType, FamilyBucket, Fmt, FormatOptions, ImageRef,
+    Align, ContdMode, DualDialogue, ElementType, FamilyBucket, Fmt, FormatOptions, ImageRef,
     ParsedScreenplay, ScreenplayElement, SizeStep,
 };
 use unicode_general_category::{GeneralCategory, get_general_category};
@@ -541,15 +541,28 @@ pub fn to_fountain(
                 } else {
                     text
                 };
-                let forced = if P.needs_force.test(&body) {
-                    format!("!{body}")
-                } else {
-                    body
-                };
                 let note = if is_action {
                     fmt_note(el.fmt.as_ref())
                 } else {
                     None
+                };
+                // Measured centering (#21) is Fountain's own `> text <`,
+                // which every tool reads. The note goes INSIDE the marks: a
+                // note glued above would make the block's first line the
+                // note, and fountain-js only reads a block as centered when
+                // it opens with `>`.
+                if is_action && el.align == Some(Align::Center) {
+                    let line = collapse_spaces(&body);
+                    out.push(match note {
+                        Some(note) => format!("> {note} {line} <"),
+                        None => format!("> {line} <"),
+                    });
+                    continue;
+                }
+                let forced = if P.needs_force.test(&body) {
+                    format!("!{body}")
+                } else {
+                    body
                 };
                 // Glued above with a single newline, so fountain-js folds the
                 // note into the block's own token.

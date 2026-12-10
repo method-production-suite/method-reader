@@ -392,7 +392,7 @@ fn render_blocks(
             }
             TokenType::Centered => {
                 out.emit(format!(
-                    "<p class=\"centered\">{}</p>\n",
+                    "<p class=\"centered{fmt}\">{}</p>\n",
                     inline_emphasis(&escape_xml(&text))
                 ));
             }

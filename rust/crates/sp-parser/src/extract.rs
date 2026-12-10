@@ -317,6 +317,39 @@ fn is_rotated(item: &TextItem) -> bool {
 }
 
 #[allow(clippy::cast_precision_loss)]
+/// Where a line's ink starts and ends, percent of page width: the first
+/// item's origin and the furthest item's end. Blank items are skipped, so a
+/// trailing space cannot stretch the line.
+fn line_edges(items: &[TextItem], page_width: f64) -> Option<(f64, f64)> {
+    let inked = || items.iter().filter(|it| !js::trim(&it.str).is_empty());
+    let left = inked()
+        .map(|it| it.t(4))
+        .fold(f64::NAN, js_min_ignoring_nan);
+    let right = inked().map(end_x).fold(f64::NAN, js_max_ignoring_nan);
+    (left.is_finite() && right.is_finite() && page_width > 0.0 && right > left)
+        .then(|| (left / page_width * 100.0, right / page_width * 100.0))
+}
+
+fn js_min_ignoring_nan(a: f64, b: f64) -> f64 {
+    if a.is_nan() {
+        b
+    } else if b.is_nan() {
+        a
+    } else {
+        a.min(b)
+    }
+}
+
+fn js_max_ignoring_nan(a: f64, b: f64) -> f64 {
+    if a.is_nan() {
+        b
+    } else if b.is_nan() {
+        a
+    } else {
+        a.max(b)
+    }
+}
+
 fn end_x(item: &TextItem) -> f64 {
     item.t(4) + item.width.unwrap_or(js::len(&item.str) as f64 * 6.0)
 }
@@ -1167,6 +1200,7 @@ fn deinterleave_dual_dialogue(lines: &[LineItems], page_width: f64, page_num: u3
                     fonts: font_runs(&lines[i].items),
                     fmt: None,
                     placed: false,
+                    edges: line_edges(&lines[i].items, page_width),
                 });
             }
             i += 1;
@@ -1318,6 +1352,7 @@ fn deinterleave_dual_dialogue(lines: &[LineItems], page_width: f64, page_num: u3
                     fonts: None,
                     fmt: None,
                     placed: true,
+                    edges: None,
                 });
             }
         }

@@ -35,6 +35,7 @@ fn line(text: &str, y: f64, indent: f64) -> RawLine {
         fonts: None,
         fmt: None,
         placed: false,
+        edges: None,
     }
 }
 

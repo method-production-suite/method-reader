@@ -22,6 +22,7 @@ fn el(id: &str, text: &str, page_num: u32, kind: ElementType) -> ScreenplayEleme
         styled_text: None,
         dual_right: None,
         fmt: None,
+        align: None,
         img: None,
         y: None,
     }

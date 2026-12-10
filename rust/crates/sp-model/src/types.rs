@@ -46,6 +46,15 @@ pub enum SizeStep {
     MuchLarger,
 }
 
+/// `Align`: how a line sat on its page when it was not at any of the
+/// script's own columns. Measured, not inferred from the element type: a
+/// centered card is still action, and a cue is never given one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Align {
+    Center,
+}
+
 /// `Fmt`: a block-level font shift. The parser always sets at least one
 /// field.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -108,6 +117,10 @@ pub struct ScreenplayElement {
     /// Block-level font shift, serialized as a `[[fmt: ...]]` note (#18).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fmt: Option<Fmt>,
+    /// Measured alignment, on action only, serialized as Fountain's own
+    /// `> centered <` (#21).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub align: Option<Align>,
     /// Image carried out of the PDF, serialized as an `[[img: ...]]` note (#19).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub img: Option<ImageRef>,
@@ -197,6 +210,13 @@ pub struct RawLine {
     /// lines.json predates it and has nothing to say about it.
     #[serde(skip)]
     pub placed: bool,
+    /// Where the line's ink starts and ends on the page, percent of page
+    /// width, as read: `indent` may be moved by the layout pass, these never
+    /// are. `None` for a dual column's joined lines and hand-built lines.
+    /// Never serialized, for the same reason as `placed`. Read by the
+    /// alignment pass (#21).
+    #[serde(skip)]
+    pub edges: Option<(f64, f64)>,
 }
 
 /// `RawImage`: an image carried out of the PDF, positioned alongside

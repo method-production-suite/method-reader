@@ -913,3 +913,59 @@ fn the_slash_survives_and_the_words_around_it_keep_their_emphasis() {
     assert!(out.contains("*Roll the tape, we ride tonight*"));
     assert!(out.contains("*And the morning takes it back*"));
 }
+
+// ── measured alignment (registry #21) ────────────────────
+
+mod centered {
+    use super::*;
+    use sp_model::Align;
+
+    fn centered(e: sp_model::ScreenplayElement) -> sp_model::ScreenplayElement {
+        let mut e = e;
+        e.align = Some(Align::Center);
+        e
+    }
+
+    #[test]
+    fn centered_action_is_fountains_own_centered_syntax() {
+        let out = fountain(&screenplay(vec![
+            el(Scene, "INT. PIER - DAY"),
+            centered(el(Action, "See you at the pier")),
+        ]));
+        assert!(out.contains("\n> See you at the pier <\n"), "{out}");
+        assert_eq!(
+            types(&out).iter().filter(|t| *t == "centered").count(),
+            1,
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn the_font_note_rides_inside_the_marks_and_emphasis_survives() {
+        let out = fountain(&screenplay(vec![
+            el(Scene, "INT. PIER - DAY"),
+            centered(
+                el(Action, "OPEN LATE")
+                    .styled("**OPEN LATE**")
+                    .fmt(Some(FamilyBucket::Sans), Some(SizeStep::Larger)),
+            ),
+        ]));
+        assert!(
+            out.contains("\n> [[fmt: sans +1]] **OPEN LATE** <\n"),
+            "{out}"
+        );
+        let t = tokens(&out);
+        let c = t.iter().find(|t| t.kind == TokenType::Centered).unwrap();
+        assert!(c.text_or_empty().contains("[[fmt: sans +1]]"));
+    }
+
+    #[test]
+    fn a_speechless_cue_that_is_centered_comes_out_centered() {
+        let out = fountain(&screenplay(vec![
+            el(Scene, "INT. PIER - DAY"),
+            centered(el(Character, "OPEN LATE")),
+            el(Action, "It buzzes."),
+        ]));
+        assert!(out.contains("\n> OPEN LATE <\n"), "{out}");
+    }
+}
