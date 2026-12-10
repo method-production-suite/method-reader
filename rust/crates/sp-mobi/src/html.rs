@@ -340,7 +340,7 @@ pub fn tokens_to_mobi_html(
             }
             TokenType::Centered => {
                 o.close_speech(&mut speech);
-                o.push(format!("<center>{}</center>", esc(&text)));
+                o.push(format!("<center>{}</center>", sized(inline(&esc(&text)))));
             }
             TokenType::Synopsis => {
                 // Emits no block of its own: it waits for the next one.

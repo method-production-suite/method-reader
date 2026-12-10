@@ -39,6 +39,7 @@ fn line(text: &str, indent: f64, y: f64, page_num: u32) -> RawLine {
         fonts: None,
         fmt: None,
         placed: false,
+        edges: None,
     }
 }
 

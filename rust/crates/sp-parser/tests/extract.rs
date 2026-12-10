@@ -987,6 +987,7 @@ mod stamp_line_fmt {
             fonts: Some(fonts),
             fmt: None,
             placed: false,
+            edges: None,
         }
     }
 

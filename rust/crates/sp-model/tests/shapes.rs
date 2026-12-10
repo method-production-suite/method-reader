@@ -70,6 +70,7 @@ fn a_raw_line_writes_whole_numbers_as_javascript_does() {
         fonts: None,
         fmt: None,
         placed: false,
+        edges: None,
     };
     assert_eq!(
         serde_json::to_string(&line).unwrap(),

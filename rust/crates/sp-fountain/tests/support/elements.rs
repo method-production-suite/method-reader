@@ -28,6 +28,7 @@ pub fn el(kind: ElementType, text: &str) -> ScreenplayElement {
         styled_text: None,
         dual_right: None,
         fmt: None,
+        align: None,
         img: None,
         y: None,
     }

@@ -170,6 +170,7 @@ pub fn classify_block(
         styled_text: block.styled_text.clone(),
         dual_right: block.dual_right,
         fmt: block.fmt,
+        align: None,
         img: None,
         y: Some(block.y_position),
     };

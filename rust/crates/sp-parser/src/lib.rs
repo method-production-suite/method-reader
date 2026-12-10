@@ -26,6 +26,7 @@
 //!
 //! The parser stays FORMAT-OPTION-FREE: nothing here reads FormatOptions.
 
+pub mod align;
 pub mod artwork;
 pub mod boilerplate;
 pub mod classify;
@@ -135,6 +136,11 @@ pub fn parse_lines(lines: &[RawLine], images: &[RawImage]) -> ParsedScreenplay {
     // Steps 4/5/5.5 are all length-preserving, so blocks[i] still pairs with
     // suppressed[i].
     rescue_cues(&mut suppressed, &blocks);
+
+    // Step 5.65: measured alignment (#21). After rescue_cues, so a rescued
+    // cue is no longer action and cannot be marked centered; before
+    // merge_split_speeches, the first pass that breaks blocks[i] pairing.
+    align::stamp_alignment(&mut suppressed, &blocks);
 
     // Step 5.7: a speech split by a page boundary is ONE speech.
     //
@@ -331,6 +337,7 @@ fn insert_images(
         styled_text: None,
         dual_right: None,
         fmt: None,
+        align: None,
         img: Some(ImageRef {
             file: img.file.clone(),
             width_pct: column_width_pct(img.page_width_pct),

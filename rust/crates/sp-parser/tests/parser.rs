@@ -80,6 +80,7 @@ fn make_line(text: &str, indent: f64, y: f64, page_num: u32) -> RawLine {
         fonts: None,
         fmt: None,
         placed: false,
+        edges: None,
     }
 }
 
@@ -106,6 +107,7 @@ fn make_element(kind: ElementType, text: &str, page_num: u32) -> ScreenplayEleme
         styled_text: None,
         dual_right: None,
         fmt: None,
+        align: None,
         img: None,
         y: None,
     }

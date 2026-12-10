@@ -1437,6 +1437,7 @@ mod mini_slug_rendering {
             styled_text: None,
             dual_right: None,
             fmt: None,
+            align: None,
             img: None,
             y: None,
         };
@@ -1595,6 +1596,18 @@ mod font_shifts {
                 &DEFAULT_FORMAT_OPTIONS
             )
             .contains("<p class=\"action fmt-sans fmt-plus2\">A SIGN.</p>")
+        );
+    }
+
+    #[test]
+    fn a_centered_line_keeps_its_font_shift() {
+        let out = render(
+            "INT. A - DAY\n\n> [[fmt: sans +2]] **OPEN LATE** <\n",
+            &DEFAULT_FORMAT_OPTIONS,
+        );
+        assert!(
+            out.contains("<p class=\"centered fmt-sans fmt-plus2\"><strong>OPEN LATE</strong></p>"),
+            "{out}"
         );
     }
 
