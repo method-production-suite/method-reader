@@ -443,6 +443,32 @@ p.figure-full {{
     )
 }
 
+/// The rule for a picture set inside a line of text (registry #22), only in
+/// a book that shows one: one line of text high, its foot a little below the
+/// baseline as a character's descender is, its width following its own
+/// shape. Vertical in em, horizontal left to the picture: no %, since a %
+/// width would size it to the column rather than to the text.
+pub const INLINE_PICTURE_RULES: &str = "
+/* A picture set inside a line of text (registry #22): an emoji, as the
+   source PDF printed it. One line of text high. */
+img.inline {
+  height: 1em;
+  width: auto;
+  vertical-align: -0.15em;
+}
+";
+
+/// The stylesheet for a book whose body is `body`: the screenplay sheet,
+/// its figure rules if a page shows a figure, and its inline picture rule if
+/// a line shows one.
+pub fn book_css(o: &FormatOptions, used_images: &[String], inline_images: bool) -> String {
+    let mut css = screenplay_css(o, !used_images.is_empty());
+    if inline_images {
+        css.push_str(INLINE_PICTURE_RULES);
+    }
+    css
+}
+
 /// `SCREENPLAY_CSS`: the default book's sheet.
 pub fn default_css() -> String {
     screenplay_css(&FormatOptions::default(), false)

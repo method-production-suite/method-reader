@@ -4,8 +4,9 @@ use std::collections::HashSet;
 
 use sp_fountain::jsre::Regex;
 use sp_fountain::{
-    fmt_classes, fmt_size_step, image_note_files, is_safe_image_file, parse_img_note,
-    renders_image, strip_notes, strip_screepub_notes,
+    fmt_classes, fmt_size_step, image_note_files, inline_images, is_inline_img_note,
+    is_safe_image_file, parse_img_note, renders_image, strip_notes, strip_screepub_notes,
+    take_inline_images,
 };
 use sp_model::{ImageRef, SizeStep};
 
@@ -477,5 +478,56 @@ fn strip_screepub_crlf_lines_keep_their_own_endings() {
     assert_eq!(
         strip_screepub_notes("INT. HUT\r\n\r\n[[fmt: sans]]\r\nCHYRON.\r\n"),
         "INT. HUT\r\n\r\nCHYRON.\r\n"
+    );
+}
+
+// ── inline pictures (registry #22) ───────────────────────
+
+const HEART: &str = "[[img: emoji-001.png inline]]";
+
+#[test]
+fn inline_pictures_are_found_with_their_ranges_and_a_writers_note_is_not_one() {
+    let text = format!("Tap, {HEART} like. [[remember this]] [[img: p004-01.png w=40]] Tap.");
+    let found = inline_images(&text);
+    assert_eq!(found.len(), 1);
+    assert_eq!(&text[found[0].0.clone()], HEART);
+    assert_eq!(found[0].1.file, "emoji-001.png");
+}
+
+#[test]
+fn only_a_picture_note_marked_inline_is_inline() {
+    assert!(is_inline_img_note("img: emoji-001.png inline"));
+    assert!(!is_inline_img_note("img: p001-01.png w=50"));
+    assert!(!is_inline_img_note("inline"));
+}
+
+#[test]
+fn take_holds_the_pictures_it_can_show_and_leaves_the_rest() {
+    let text = format!("a {HEART} b [[img: emoji-002.png inline]] c");
+    let (held, files) = take_inline_images(&text, true, &set(&["emoji-001.png"]), '#');
+    assert_eq!(held, "a # b [[img: emoji-002.png inline]] c");
+    assert_eq!(files, vec!["emoji-001.png"]);
+    let (held, files) = take_inline_images(&text, false, &set(&["emoji-001.png"]), '#');
+    assert_eq!(held, text);
+    assert!(files.is_empty());
+}
+
+#[test]
+fn a_scripts_pictures_include_the_ones_inside_its_lines() {
+    let script = format!(
+        "INT. PIER - DAY\n\nTap, {HEART} like.\n\n[[img: p001-01.png w=50]]\n\n@WREN\nHi {HEART}\n"
+    );
+    assert_eq!(
+        image_note_files(&script).unwrap(),
+        vec!["emoji-001.png", "p001-01.png"]
+    );
+}
+
+#[test]
+fn the_saved_script_loses_its_inline_pictures_and_keeps_its_words() {
+    let script = format!("INT. PIER - DAY\n\nTap, {HEART} like. Heart {HEART}. Done.\n");
+    assert_eq!(
+        strip_screepub_notes(&script),
+        "INT. PIER - DAY\n\nTap, like. Heart. Done.\n"
     );
 }

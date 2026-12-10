@@ -16,8 +16,11 @@ use sp_model::{FamilyBucket, FontRun, RawImage, RawLine, SizeStep};
 use crate::cue::is_cue_text;
 use crate::facts::{DocumentFacts, Op, PageFacts, TextItemFact};
 use crate::images::{
-    EncodedCandidate, FetchImage, ImageStats, PageSize, collect_image_placements,
-    collect_page_images_with, finish_images, new_image_run,
+    EncodedCandidate, FetchImage, ImageRun, ImageStats, PageSize, collect_image_placements,
+    collect_page_images_with, encode_placement, finish_images, new_image_run,
+};
+use crate::inline_pictures::{
+    InlineImage, InlinePicture, inline_file_name, is_hidden_emoji_text, place_inline_pictures,
 };
 use crate::js;
 
@@ -53,6 +56,11 @@ pub struct ExtractedImages {
     pub images: Vec<RawImage>,
     /// What became of the pictures, including the ones that did not make it.
     pub image_stats: ImageStats,
+    /// For each placeholder the text carries (registry #22), by its index:
+    /// the file its picture became, or `None` when it could not be encoded.
+    pub inline: Vec<Option<String>>,
+    /// Those files, once each, in first-use order.
+    pub inline_images: Vec<InlineImage>,
 }
 
 /// Everything one document read produces: the shape of the oracle's
@@ -75,6 +83,9 @@ pub struct PendingExtract<'a> {
     /// `facts.pages`, and the text-line count that tells a designed title
     /// card from a watermark printed behind a full page of script.
     pending: Vec<(usize, usize)>,
+    /// The pictures set inside lines (registry #22), indexed by the
+    /// placeholder each line carries for one.
+    inline: Vec<InlinePicture>,
 }
 
 impl PendingExtract<'_> {
@@ -148,10 +159,57 @@ impl PendingExtract<'_> {
         // document's, not this run's, which is what `keep_artwork` asks for.
         let (images, image_stats) =
             finish_images(&candidates, &self.sizes, self.facts.num_pages, &run);
+        let (inline, inline_images) = self.encode_inline(&mut run, fetch);
         ExtractedImages {
             images,
             image_stats,
+            inline,
+            inline_images,
         }
+    }
+
+    /// The inline pictures (registry #22), encoded within the same budget
+    /// and from the same cache as the rest: by now the page pass above has
+    /// usually encoded every one of them, since the art rules see them too
+    /// (and refuse them, being the size of a character). Identical pixels
+    /// share one file, so a heart used forty times is one picture.
+    fn encode_inline(
+        &self,
+        run: &mut ImageRun,
+        fetch: Option<&FetchImage<'_>>,
+    ) -> (Vec<Option<String>>, Vec<InlineImage>) {
+        let mut names = Vec::with_capacity(self.inline.len());
+        let mut files: Vec<InlineImage> = Vec::new();
+        let mut by_hash: HashMap<String, String> = HashMap::new();
+        for pic in &self.inline {
+            let encoded = match run.encoded.get(&pic.obj_id) {
+                Some(hit) => Some(hit.clone()),
+                None if run.remaining_ms > 0.0 => {
+                    let page = &self.facts.pages[pic.page_index];
+                    let fresh = encode_placement(page, &pic.obj_id, run, fetch);
+                    if let Some(e) = &fresh {
+                        run.encoded.insert(pic.obj_id.clone(), e.clone());
+                    }
+                    fresh
+                }
+                None => None,
+            };
+            let name = encoded.filter(|e| !e.bytes.is_empty()).map(|e| {
+                by_hash
+                    .entry(e.hash)
+                    .or_insert_with(|| {
+                        let file = inline_file_name(files.len() + 1);
+                        files.push(InlineImage {
+                            file: file.clone(),
+                            bytes: e.bytes,
+                        });
+                        file
+                    })
+                    .clone()
+            });
+            names.push(name);
+        }
+        (names, files)
     }
 }
 
@@ -166,6 +224,7 @@ pub fn extract_document(
     let ExtractedImages {
         images,
         image_stats,
+        ..
     } = pending.decode_images(None);
     ExtractResult {
         lines: pending.text.lines,
@@ -198,6 +257,7 @@ pub fn extract_text<'a>(
     let mut spacing_repairs = 0;
     let mut sizes = Vec::new();
     let mut pending = Vec::new();
+    let mut inline = Vec::new();
 
     let last_page = match max_pages {
         Some(m) if m > 0 => facts.num_pages.min(m),
@@ -216,6 +276,9 @@ pub fn extract_text<'a>(
             .iter()
             .map(TextItem::from_fact)
             .filter(|it| !is_rotated(it))
+            // The copy-and-paste layer of a printed emoji, off the page's
+            // top edge: its pictures are what is kept (registry #22).
+            .filter(|it| !is_hidden_emoji_text(it, page.height))
             .collect();
         let ops = page.ops.as_deref();
         stamp_font_styles(page, &mut items);
@@ -225,6 +288,10 @@ pub fn extract_text<'a>(
         // Before grouping, because every stage downstream reads `str` and a
         // phantom space fragments a word into two tokens for all of them.
         spacing_repairs += repair_phantom_spaces(&mut items, ops);
+        // After the repairs, which reason about real glyphs only.
+        if let Some(ops) = ops {
+            place_inline_pictures(&mut items, ops, index, &mut inline);
+        }
 
         let page_lines = group_items_into_lines(&items, page.width, page.page_num);
         // The same operator list the text pass just read, kept for the
@@ -260,6 +327,7 @@ pub fn extract_text<'a>(
         facts,
         sizes,
         pending,
+        inline,
     }
 }
 

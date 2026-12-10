@@ -8,7 +8,7 @@ use std::fmt;
 use sha2::{Digest, Sha256};
 use sp_model::FormatOptions;
 
-use crate::css::screenplay_css;
+use crate::css::book_css;
 use crate::html::{BookBody, escape_xml};
 use crate::zip::{Method, ZipWriter, utc_fields};
 
@@ -437,7 +437,7 @@ pub fn build_epub(
     // The figure rules ride only in a book whose pages show a figure.
     zip.file(
         "OEBPS/style.css",
-        screenplay_css(format, !body.used_images.is_empty()).as_bytes(),
+        book_css(format, &body.used_images, body.inline_images).as_bytes(),
         Method::Deflated,
     );
     if format.include_title_page {

@@ -28,6 +28,7 @@ use sp_parser::extract::extract_text;
 use sp_parser::facts::DocumentFacts;
 use sp_parser::first_page::{is_first_real_page, page_paragraphs};
 use sp_parser::images::{FetchImage, ImageStats};
+use sp_parser::inline_pictures::write_inline_notes;
 use sp_parser::parse_lines;
 use sp_parser::png::is_png;
 
@@ -491,24 +492,37 @@ fn convert_read(
             }
         }
     }
-    let screenplay = if raw_images.is_empty() {
+    let mut screenplay = if raw_images.is_empty() {
         text_only
     } else {
         parse_lines(lines, &raw_images)
     };
+    // Pictures set inside lines (registry #22): each placeholder the text
+    // carries becomes its picture's note, and the pictures ride with the
+    // rest into the folder and the book.
+    write_inline_notes(&mut screenplay.elements, &decoded.inline);
     let images: Vec<BookImage> = raw_images
         .iter()
         .map(|img| BookImage {
             name: img.file.clone(),
             bytes: img.bytes.clone(),
         })
+        .chain(decoded.inline_images.iter().map(|img| BookImage {
+            name: img.file.clone(),
+            bytes: img.bytes.clone(),
+        }))
         .collect();
 
     if scene_count == 0 {
         warnings
             .push("No scene headings detected: the EPUB will have no scene navigation.".to_owned());
     }
-    warnings.extend(image_warnings(&decoded.image_stats, &images));
+    // The art alone: "only the first N were kept" counts what the cap chose
+    // among, which the inline pictures never were.
+    warnings.extend(image_warnings(
+        &decoded.image_stats,
+        &images[..raw_images.len()],
+    ));
 
     let format = opts.format;
     let (title, author) = resolve_meta(&extract_title_meta(&screenplay.elements), &opts);
