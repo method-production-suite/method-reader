@@ -8,6 +8,7 @@
 
 pub mod audit;
 pub mod compare;
+pub mod corpus_diff;
 #[path = "../../sp-engine/tests/common/machine.rs"]
 pub mod machine;
 pub mod parity;
@@ -82,6 +83,12 @@ pub const COMMANDS: &[Command] = &[
         help: "convert every real script and count the shapes of a misread speech",
         main: audit::main,
         usage: Usage::Text(audit::USAGE),
+    },
+    Command {
+        name: "corpus-diff",
+        help: "convert every real script with an old and a new build and compare the parses",
+        main: corpus_diff::main,
+        usage: Usage::Text(corpus_diff::USAGE),
     },
     Command {
         name: "layout-fuzz",

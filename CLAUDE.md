@@ -36,6 +36,8 @@ cargo run -p sp-cli --bin method-reader -- <pdf>   # convert (see --help; --json
 cargo run -p sp-app         # the window (bundles: cargo xtask build-app-bundle)
 cargo xtask parity          # the release CLI against the TypeScript's frozen answers
 cargo xtask audit-corpus    # every real script: count the shapes of a misread speech
+cargo xtask layout-fuzz     # role accuracy on one invented script under many style sheets
+cargo xtask corpus-diff --old-ref main   # every real script, old build against new
 epubcheck <out.epub>        # validate output (brew-installed)
 cargo xtask capture-screens # retake README + site pictures (needs Chrome; macOS)
 cargo xtask review-screens --out <page.html>   # which pictures changed, old beside new
@@ -256,6 +258,17 @@ The crates, in the order a conversion passes through them (each one's
   description, one cut in two, a name inside someone's speech. Every misread
   found on a Kindle on 2026-10-29 left one. Run it after any parser change
   and before a release; `--show` prints each spot (local only: real text).
+- **Better is measured, not argued.** `cargo xtask layout-fuzz` prints one
+  invented script under many style sheets (paper, margins, indents, sizes,
+  faces, heading styles, scene numbers, headers, split speeches), reads
+  each with the real parser and scores every paragraph's role against the
+  role it was written as. Its numbers live in
+  `tools/layout-fuzz-baseline.tsv` and its test fails on any difference,
+  better or worse: look with `--show`, record a fix with `--accept`.
+  `cargo xtask corpus-diff --old-ref <ref>` converts every real script with
+  the old build and this one and counts changed paragraphs by role
+  (`--show` prints each with its neighbours; local only: real text). A
+  parser change ships with both.
 - **Rebuild `torture.pdf` before any device pass.** A stale build once put
   an already-fixed defect in front of a reviewer and nearly cost a verdict.
 

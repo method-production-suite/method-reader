@@ -179,7 +179,9 @@ looked at and judged a fix.
 Each one lands alone, in its own pull request, measured.
 
 0. **Scoreboard**: the fuzzer and the corpus diff. No parser change. The
-   fuzzer's first run is today's baseline.
+   fuzzer's first run is today's baseline. Built: `cargo xtask
+   layout-fuzz` (baseline in `tools/layout-fuzz-baseline.tsv`) and `cargo
+   xtask corpus-diff`.
 1. **Learn, report only**: page frame and style sheet computed and shown
    by `method-reader --explain` and an xtask report, with each style's
    members' current roles. No output change; this is where a style sheet

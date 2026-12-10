@@ -165,7 +165,7 @@ fn pdfs_under(dir: &Path, out: &mut Vec<PathBuf>) {
 /// Convert one script in a scratch folder, with the same guards as parity
 /// (its own settings, library and home; Calibre pointed at nothing), and
 /// read back the parser's elements.
-fn elements_of(cli: &Path, pdf: &Path, work: &Path) -> Result<Vec<Value>, String> {
+pub fn elements_of(cli: &Path, pdf: &Path, work: &Path) -> Result<Vec<Value>, String> {
     let _ = std::fs::remove_dir_all(work);
     std::fs::create_dir_all(work.join("home")).map_err(|e| e.to_string())?;
     let book = work.join("book.epub");

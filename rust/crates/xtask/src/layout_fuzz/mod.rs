@@ -283,7 +283,7 @@ pub fn report(sheets: &[Sheet], scores: &[Score], show: bool) -> String {
                 None => kinds.push(((m.truth, m.got), 1)),
             }
         }
-        kinds.sort_by(|a, b| b.1.cmp(&a.1));
+        kinds.sort_by_key(|k| std::cmp::Reverse(k.1));
         let got = |g: Option<ElementType>| g.map_or("missing", role_name);
         let line: Vec<String> = kinds
             .iter()
