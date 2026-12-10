@@ -166,6 +166,19 @@ pub fn named() -> Vec<Sheet> {
     }));
     out.push(Sheet::named("heading-double-space", |s| s.scene_gap = 2));
     out.push(Sheet::named("cue-centered", |s| s.cue_centered = true));
+    // Centered on a wider dialogue column, so a short name sits well left
+    // of where a long one does.
+    out.push(Sheet::named("cue-centered-wide", |s| {
+        s.cue_centered = true;
+        s.dialogue_w = 4.2 * INCH;
+    }));
+    // Centered, with the dialogue column close to the action column.
+    out.push(Sheet::named("cue-centered-near-action", |s| {
+        s.cue_centered = true;
+        s.action_x = 1.1 * INCH;
+        s.dialogue_x = 1.85 * INCH;
+        s.paren_x = 2.3 * INCH;
+    }));
     // Single-spaced at each size, as a word processor sets it.
     for size in [10.0, 11.0, 13.0, 14.0] {
         out.push(Sheet::named(&format!("size-{size}"), |s| {
