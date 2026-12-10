@@ -38,6 +38,9 @@ sp-model.workspace = true
 sp-fountain.workspace = true
 sp-mobi.workspace = true
 sp-epub = { path = "../sp-epub" }
+# layout-fuzz reads the PDFs it prints with the real reader and parser.
+sp-pdf.workspace = true
+sp-parser.workspace = true
 # check-latest's GitHub reads: the
 # same ureq, rustls and ring sp-release and method-update use (one TLS stack for
 # the port; rust/PARITY.md, Decisions).

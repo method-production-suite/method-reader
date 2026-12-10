@@ -24,6 +24,7 @@ pub mod desktop_notes;
 pub mod device_checklist;
 pub mod dmg;
 pub mod fixture;
+pub mod layout_fuzz;
 pub mod mobi_probe;
 pub mod packaging;
 pub mod rehearse;
@@ -81,6 +82,12 @@ pub const COMMANDS: &[Command] = &[
         help: "convert every real script and count the shapes of a misread speech",
         main: audit::main,
         usage: Usage::Text(audit::USAGE),
+    },
+    Command {
+        name: "layout-fuzz",
+        help: "score the parser on one invented script printed under many style sheets",
+        main: layout_fuzz::main,
+        usage: Usage::Text(layout_fuzz::USAGE),
     },
     Command {
         name: "make-fixture",
