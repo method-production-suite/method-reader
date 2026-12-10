@@ -19,8 +19,9 @@ pub mod tokenizer;
 
 pub use cover::{Cover, pick_cover};
 pub use notes::{
-    ImageSet, fmt_classes, fmt_size_step, image_note_files, is_safe_image_file, parse_img_note,
-    renders_image, strip_notes, strip_screepub_notes,
+    ImageSet, fmt_classes, fmt_size_step, image_note_files, inline_images, is_inline_img_note,
+    is_safe_image_file, parse_img_note, renders_image, strip_notes, strip_screepub_notes,
+    take_inline_images,
 };
 pub use pages::{opening_page, page_marker_label};
 pub use serialize::{

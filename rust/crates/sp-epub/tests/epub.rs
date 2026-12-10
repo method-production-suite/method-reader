@@ -1600,6 +1600,51 @@ mod font_shifts {
     }
 
     #[test]
+    fn an_inline_picture_sits_in_its_line_one_line_high() {
+        let body = body_of(
+            "INT. A - DAY\n\nTap, [[img: emoji-001.png inline]] *like.*\n",
+            &DEFAULT_FORMAT_OPTIONS,
+            &["emoji-001.png"],
+        );
+        let out = &body.files[0].xhtml;
+        assert!(
+            out.contains(
+                "<p class=\"action\">Tap, <img class=\"inline\" src=\"../images/emoji-001.png\" alt=\"\"/> <em>like.</em></p>"
+            ),
+            "{out}"
+        );
+        assert_eq!(body.used_images, vec!["emoji-001.png"]);
+        assert!(body.inline_images);
+        let css = sp_epub::book_css(&DEFAULT_FORMAT_OPTIONS, &body.used_images, true);
+        assert!(css.contains("img.inline"));
+        assert!(!sp_epub::book_css(&DEFAULT_FORMAT_OPTIONS, &[], false).contains("img.inline"));
+    }
+
+    #[test]
+    fn a_line_of_nothing_but_inline_pictures_is_a_line_not_a_figure() {
+        let body = body_of(
+            "INT. A - DAY\n\n[[img: emoji-001.png inline]] [[img: emoji-002.png inline]]\n",
+            &DEFAULT_FORMAT_OPTIONS,
+            &["emoji-001.png", "emoji-002.png"],
+        );
+        let out = &body.files[0].xhtml;
+        assert!(!out.contains("figure"), "{out}");
+        assert_eq!(out.matches("<img class=\"inline\"").count(), 2, "{out}");
+    }
+
+    #[test]
+    fn an_inline_picture_in_speech_and_a_missing_one_vanishes() {
+        let out = render(
+            "INT. A - DAY\n\n@WREN\nSee you [[img: emoji-009.png inline]] there.\n",
+            &DEFAULT_FORMAT_OPTIONS,
+        );
+        assert!(
+            out.contains("<p class=\"dialogue\">See you there.</p>"),
+            "{out}"
+        );
+    }
+
+    #[test]
     fn a_centered_line_keeps_its_font_shift() {
         let out = render(
             "INT. A - DAY\n\n> [[fmt: sans +2]] **OPEN LATE** <\n",

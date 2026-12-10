@@ -99,7 +99,7 @@ pub fn strip_screepub_notes(fountain_text: &str) -> String {
             }
         }
         if !own {
-            out.push(kept);
+            out.push(without_inline_images(&kept));
             i += 1;
             continue;
         }
@@ -110,6 +110,30 @@ pub fn strip_screepub_notes(fountain_text: &str) -> String {
         i += 1;
     }
     out.join("\n")
+}
+
+/// A line with its inline picture notes (registry #22) taken out, and the
+/// single space each leaves on either side closed up. Every other byte stays.
+fn without_inline_images(line: &str) -> String {
+    let found = inline_images(line);
+    if found.is_empty() {
+        return line.to_owned();
+    }
+    let mut out = String::with_capacity(line.len());
+    let mut at = 0;
+    for (range, _) in found {
+        let before = &line[at..range.start];
+        out.push_str(before);
+        at = range.end;
+        // "a [[img]] b" -> "a b"; "a [[img]]." -> "a.".
+        if (out.is_empty() || out.ends_with(' ')) && line[at..].starts_with(' ') {
+            at += 1;
+        } else if out.ends_with(' ') && !line[at..].starts_with(char::is_alphanumeric) {
+            out.pop();
+        }
+    }
+    out.push_str(&line[at..]);
+    out
 }
 
 /// The words of a leading `[[fmt: ...]]` note, or `None` without one.
@@ -200,6 +224,75 @@ pub fn parse_img_note(inner: &str) -> Option<ImageRef> {
     })
 }
 
+/// Whether a picture note's inner text marks it `inline` (registry #22): a
+/// picture the size of a character, which renders in a line of text even
+/// when a line holds nothing else and fountain-js hands it over as a note
+/// of its own.
+pub fn is_inline_img_note(inner: &str) -> bool {
+    P.img_note
+        .captures(inner)
+        .and_then(|m| m[2].clone())
+        .is_some_and(|rest| split_words(js::trim(&rest)).iter().any(|w| w == "inline"))
+}
+
+/// The picture notes INSIDE a line of text (registry #22), each with the
+/// byte range of its whole `[[...]]` in `text`, in order. Only notes that
+/// parse as pictures AND are marked `inline`, as Method Reader writes them:
+/// a writer's own note is never one, and neither is a picture note someone
+/// folded into a line by hand, which asks for nothing (registry #19).
+pub fn inline_images(text: &str) -> Vec<(std::ops::Range<usize>, ImageRef)> {
+    let mut out = Vec::new();
+    let mut from = 0;
+    while let Some(open) = text[from..].find("[[").map(|i| from + i) {
+        let inner_start = open + 2;
+        let Some(close) = text[inner_start..].find("]]").map(|i| inner_start + i) else {
+            break;
+        };
+        let inner = &text[inner_start..close];
+        // Bracket-free inside, as `strip_notes` reads a note.
+        if !inner.contains(['[', ']'])
+            && is_inline_img_note(inner)
+            && let Some(img) = parse_img_note(inner)
+        {
+            out.push((open..close + 2, img));
+        }
+        from = close + 2;
+    }
+    out
+}
+
+/// `text` with each inline picture note that renders (the option is on and
+/// the caller holds the picture) replaced by `stand_in`, and the files those
+/// were, in order. Every other note is left for [`strip_notes`]. The ONE
+/// place a renderer finds the pictures in a line, as [`renders_image`] is
+/// for a picture of its own.
+pub fn take_inline_images<S: ImageSet + ?Sized>(
+    text: &str,
+    include_images: bool,
+    have: &S,
+    stand_in: char,
+) -> (String, Vec<String>) {
+    let found = inline_images(text);
+    if found.is_empty() {
+        return (text.to_owned(), Vec::new());
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut files = Vec::new();
+    let mut at = 0;
+    for (range, img) in found {
+        out.push_str(&text[at..range.start]);
+        if include_images && have.has(&img.file) {
+            out.push(stand_in);
+            files.push(img.file);
+        } else {
+            out.push_str(&text[range.clone()]);
+        }
+        at = range.end;
+    }
+    out.push_str(&text[at..]);
+    (out, files)
+}
+
 /// The pictures a caller holds bytes for, by filename (`have` in the
 /// TypeScript, a `ReadonlySet<string>`).
 pub trait ImageSet {
@@ -254,6 +347,13 @@ pub fn image_note_files(fountain_text: &str) -> Result<Vec<String>, FountainErro
     let mut files: Vec<String> = Vec::new();
     for t in tokenize(fountain_text)? {
         if t.kind != TokenType::Note {
+            // A picture set inside a line (registry #22) rides in its
+            // line's own token.
+            for (_, img) in inline_images(t.text_or_empty()) {
+                if !files.contains(&img.file) {
+                    files.push(img.file);
+                }
+            }
             continue;
         }
         if let Some(img) = parse_img_note(t.text_or_empty())

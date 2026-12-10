@@ -425,7 +425,7 @@ fn facts_convert(img: &ImageFact) -> bool {
 /// Resolve one placement's pixels and encode them, or `None` if anything
 /// refused. The blast radius of any step has to be ONE image rather than
 /// the whole book.
-fn encode_placement(
+pub(crate) fn encode_placement(
     page: &PageFacts,
     obj_id: &str,
     run: &mut ImageRun,
@@ -573,6 +573,13 @@ fn image_file_name(page_num: u32, index_on_page: u32) -> String {
 /// script produces `p1200-01.png`. Anchored at both ends, with no separator
 /// in the class, so it can only ever match a bare filename.
 pub fn is_generated_image_file(name: &str) -> bool {
+    // An inline picture (registry #22): `emoji-001.png`, `\d{3,}`.
+    if let Some(n) = name
+        .strip_prefix("emoji-")
+        .and_then(|r| r.strip_suffix(".png"))
+    {
+        return n.len() >= 3 && n.bytes().all(|b| b.is_ascii_digit());
+    }
     let Some(rest) = name.strip_prefix('p') else {
         return false;
     };

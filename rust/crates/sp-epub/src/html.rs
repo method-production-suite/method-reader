@@ -12,10 +12,13 @@ use std::sync::LazyLock;
 
 use sp_fountain::js::trim;
 use sp_fountain::jsre::{self, Regex};
-use sp_fountain::{fmt_classes, is_mini_slug, pick_cover, renders_image, strip_notes};
+use sp_fountain::{
+    fmt_classes, inline_images, is_inline_img_note, is_mini_slug, pick_cover, renders_image,
+    strip_notes, take_inline_images,
+};
 use sp_model::{Dual, FormatOptions, ImageRef, Token, TokenType};
 
-use crate::css::screenplay_css;
+use crate::css::book_css;
 use crate::js;
 
 /// The TypeScript's regexes, compiled once by sp-fountain's JavaScript-
@@ -97,6 +100,9 @@ pub struct BookBody {
     /// so this is the answer to "does any page draw a figure", which decides
     /// the stylesheet's figure rules.
     pub used_images: Vec<String>,
+    /// Whether any of those is shown inside a line (registry #22), which
+    /// decides the stylesheet's inline picture rule.
+    pub inline_images: bool,
     /// The picture `pick_cover` made the book's cover, on no page.
     pub cover_image: Option<String>,
 }
@@ -184,9 +190,46 @@ struct Art<'a> {
     have: &'a HashSet<String>,
     src: &'a dyn Fn(&str) -> String,
     used: Vec<String>,
+    /// Whether any picture shown was an inline one (registry #22), which
+    /// needs its own stylesheet rule.
+    inline_used: bool,
 }
 
+/// Where an inline picture waits in a line while it is escaped and given
+/// its emphasis: the object replacement character, which neither touches.
+const STAND_IN: char = '\u{FFFC}';
+
 impl Art<'_> {
+    /// `html` with each stand-in, in order from `*next` in `files`, as the
+    /// picture it stands for, one line of text high (registry #22). The
+    /// alt text is empty: the picture is decoration on the words around it,
+    /// and what it showed is not known as text.
+    fn fill(&mut self, html: &str, files: &[String], next: &mut usize) -> String {
+        if !html.contains(STAND_IN) {
+            return html.to_owned();
+        }
+        let mut out = String::with_capacity(html.len() + 64);
+        for c in html.chars() {
+            if c != STAND_IN {
+                out.push(c);
+                continue;
+            }
+            let Some(file) = files.get(*next) else {
+                continue;
+            };
+            *next += 1;
+            out.push_str(&format!(
+                "<img class=\"inline\" src=\"{}\" alt=\"\"/>",
+                escape_xml(&(self.src)(file))
+            ));
+            if !self.used.contains(file) {
+                self.used.push(file.clone());
+                self.inline_used = true;
+            }
+        }
+        out
+    }
+
     fn in_flow(&self, note: &Token) -> Option<ImageRef> {
         if self.cover.is_some_and(|c| std::ptr::eq(c, note)) {
             return None;
@@ -288,6 +331,12 @@ fn render_blocks(
             String::new()
         };
         let text = strip_notes(raw);
+        // The same text with its inline pictures (registry #22) held as
+        // stand-ins, for the token kinds that show them; `inline` is the
+        // stand-ins' files, filled in order as the paragraphs are built.
+        let (held, inline) = take_inline_images(raw, art.include_images, art.have, STAND_IN);
+        let held = strip_notes(&held);
+        let mut filled = 0usize;
         match t.kind {
             TokenType::SceneHeading => {
                 let num = match t.scene_number.as_deref() {
@@ -306,7 +355,7 @@ fn render_blocks(
                 });
             }
             TokenType::Action | TokenType::Lyrics => {
-                let said = inline_emphasis(&escape_xml(&text));
+                let said = art.fill(&inline_emphasis(&escape_xml(&held)), &inline, &mut filled);
                 // A sung line under the chosen cue is their speech too.
                 out.emit(if speaking_bold && t.kind == TokenType::Lyrics {
                     format!("<p class=\"action{fmt}\"><strong>{said}</strong></p>\n")
@@ -369,9 +418,10 @@ fn render_blocks(
             TokenType::Dialogue => {
                 // Multi-line speech arrives as one token with embedded
                 // newlines (lyrics, verse): each line its own paragraph.
-                for line in text.split('\n') {
+                for line in held.split('\n') {
                     if !trim(line).is_empty() {
-                        let said = inline_emphasis(&escape_xml(line));
+                        let said =
+                            art.fill(&inline_emphasis(&escape_xml(line)), &inline, &mut filled);
                         out.emit(if speaking_bold {
                             format!("<p class=\"dialogue{fmt}\"><strong>{said}</strong></p>\n")
                         } else {
@@ -393,7 +443,7 @@ fn render_blocks(
             TokenType::Centered => {
                 out.emit(format!(
                     "<p class=\"centered{fmt}\">{}</p>\n",
-                    inline_emphasis(&escape_xml(&text))
+                    art.fill(&inline_emphasis(&escape_xml(&held)), &inline, &mut filled)
                 ));
             }
             TokenType::Synopsis => {
@@ -415,6 +465,24 @@ fn render_blocks(
                 }
             }
             TokenType::Note => {
+                // A line holding nothing but inline pictures (registry #22)
+                // arrives as a note of its own: fountain-js reads the whole
+                // paragraph as one, so it is read back as the text it was
+                // and shown as a line of them, not as a figure.
+                let wrapped = format!("[[{raw}]]");
+                if inline_images(&wrapped)
+                    .iter()
+                    .any(|(r, _)| is_inline_img_note(&wrapped[r.start + 2..r.end - 2]))
+                {
+                    let (held, inline) =
+                        take_inline_images(&wrapped, art.include_images, art.have, STAND_IN);
+                    let held = strip_notes(&held);
+                    if !inline.is_empty() {
+                        let said = art.fill(&escape_xml(&held), &inline, &mut filled);
+                        out.emit(format!("<p class=\"action\">{said}</p>\n"));
+                    }
+                    continue;
+                }
                 // A standalone `[[img: ...]]` is a picture (registry #19);
                 // every other note renders nothing.
                 let Some(img) = art.in_flow(t) else { continue };
@@ -496,6 +564,7 @@ pub fn tokens_to_body(tokens: &[Token], opts: &BodyOptions<'_>) -> BookBody {
         have: &opts.images,
         src: opts.image_src.unwrap_or(&book_image_src),
         used: Vec::new(),
+        inline_used: false,
     };
 
     let mut groups: Vec<(String, Vec<&Token>)> = Vec::new();
@@ -589,6 +658,7 @@ pub fn tokens_to_body(tokens: &[Token], opts: &BodyOptions<'_>) -> BookBody {
     }
     flush(&mut pending, &mut out);
     out.used_images = art.used;
+    out.inline_images = art.inline_used;
     out
 }
 
@@ -638,7 +708,7 @@ pub fn preview_with_bold_speech(
         .files
         .first()
         .map_or_else(|| xhtml_doc("Script", ""), |f| f.xhtml.clone());
-    let css = screenplay_css(format, !body.used_images.is_empty());
+    let css = book_css(format, &body.used_images, body.inline_images);
     // .replace(/<link rel="stylesheet"[^>]*\/>/, () => ...): the first one.
     P.stylesheet_link
         .replace_with(&doc, false, |_, _| format!("<style>\n{css}</style>"))

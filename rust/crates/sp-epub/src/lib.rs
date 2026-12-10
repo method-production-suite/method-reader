@@ -29,7 +29,7 @@ pub mod zip;
 pub use build::{
     BookImage, BookMeta, EpubError, build_epub, content_identifier, image_ids, source_date_epoch,
 };
-pub use css::{default_css, screenplay_css};
+pub use css::{INLINE_PICTURE_RULES, book_css, default_css, screenplay_css};
 pub use html::{
     BodyFile, BodyOptions, BookBody, PageEntry, TocEntry, escape_xml, preview_with_bold_speech,
     tokens_to_body, tokens_to_preview_html,

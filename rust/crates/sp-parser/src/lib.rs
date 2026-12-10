@@ -36,6 +36,7 @@ pub mod facts;
 pub mod first_page;
 pub mod group;
 pub mod images;
+pub mod inline_pictures;
 pub mod js;
 pub mod layout;
 pub mod png;

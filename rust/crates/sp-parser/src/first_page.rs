@@ -8,6 +8,7 @@
 use sp_model::RawLine;
 
 use crate::boilerplate::is_boilerplate_line;
+use crate::inline_pictures::without_markers;
 use crate::js;
 
 /// A page needs this many lines before it can be the first real page.
@@ -111,7 +112,13 @@ pub fn page_paragraphs(lines: &[RawLine]) -> Vec<String> {
             last.push(text);
         }
     }
-    paragraphs.iter().map(|p| join_lines(p)).collect()
+    // An inline picture's placeholder (registry #22) is not a word the
+    // window can type out.
+    paragraphs
+        .iter()
+        .map(|p| without_markers(&join_lines(p)))
+        .filter(|p| !p.is_empty())
+        .collect()
 }
 
 /// True when a page reads as a title page: at least half its lines are

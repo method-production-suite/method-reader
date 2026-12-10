@@ -2091,6 +2091,67 @@ engine needs to change.
   `rust/crates/sp-epub/src/html.rs`, `rust/crates/sp-mobi/src/html.rs`. Tests:
   `rust/crates/sp-parser/tests/align.rs`.
 
+### 22. Pictures inside a line: emoji (always on; shown under `includeImages`; 2026-12-10)
+- **What:** an emoji in a script printed to PDF on a Mac comes out in the
+  book where it sat in its line, as the picture the PDF printed. Before this
+  entry every one vanished from its line, and the hidden text behind them
+  gathered into a line of loose emoji above the first line of the page.
+- **Why pictures, not characters:** a printed color emoji is a small picture
+  (one object per distinct emoji, reused wherever it repeats) plus a hidden
+  copy-and-paste glyph. The glyph layer sits on the page's top edge at an x
+  with no meaning, and it is incomplete: a real page placed ten emoji
+  pictures and carried four glyphs. So it cannot say where an emoji goes,
+  nor which picture is which. The pictures can, so they are what is kept,
+  and the hidden glyphs are dropped (text on or above the page's top edge
+  that holds nothing but emoji, both halves required).
+- **How:** while the text is read, every picture the size and shape of a
+  character (6 to 30pt each way, no more than 1.4 to 1 across) that sits on
+  a line's baseline with words close beside it (within three of its own
+  widths) is put into that line as a placeholder character at its x
+  (`sp-parser/src/inline_pictures.rs`), so grouping, spacing and
+  classification all see it where the page shows it. A small picture with
+  no words beside it is decoration and stays refused by #19's size floor:
+  `images.pdf` keeps a 20pt square for exactly that rule, and it is why
+  this entry has no "row of emoji alone" case. The pictures are encoded
+  with the rest, in the same budget and cache, and identical pixels share
+  one file, `emoji-001.png` and on, in the picture folder beside the
+  `.fountain`. The engine then writes each placeholder as
+  `[[img: emoji-001.png inline]]` in the line's text.
+- **Where it may sit:** action and dialogue only, the two kinds that carry
+  notes. In a cue, a parenthetical or a heading, and wherever a picture
+  could not be encoded, the placeholder simply goes.
+- **Rendering:** the EPUB (and so the AZW3 and the window's preview) shows
+  each as `<img class="inline">` one line of text high (`img.inline`,
+  height 1em, in em as the CSS invariant asks, and only in a book that shows
+  one), with empty alt text: the words around it carry the meaning, and what
+  it showed is not known as text. A line holding nothing but inline pictures
+  reaches the renderer as one note (fountain-js reads the whole paragraph
+  as a note), and is shown as a line of them, never as a figure. The MOBI,
+  the FDX and the OSF strip the notes, so the emoji are left out there.
+  Transparent pixels are flattened onto white, as every picture is (#19).
+- **Saved Fountain:** `export --for fountain` takes the inline notes out
+  with the rest of Method Reader's own, closing up the space each leaves.
+  A later conversion of the cached `.fountain` reads the pictures back from
+  the folder like any other (`image_note_files` now reads inline notes).
+- **Measured on the real corpus (2026-12-10):** the five plain scripts carry
+  no emoji, and their `.fountain` is byte-identical. The designed script
+  that prompted this entry places 35 emoji pictures, and all 35 arrive in
+  their lines as 16 files; its stray lines of hidden glyphs are gone, and a
+  speech one of them had cut in two at a page turn is whole again. The
+  corpus audit is unchanged, and parity is clean (`images.pdf`'s 20pt decoy,
+  alone with no words beside it, stays refused).
+- **Not yet:** no device pass; the 1em height and the KFX route are
+  unconfirmed on a Kindle. A picture the size of a character that is NOT an
+  emoji (a small logo set in a line) is carried the same way, which is the
+  intent: it sat in the line.
+- **Code:** `rust/crates/sp-parser/src/inline_pictures.rs`,
+  `rust/crates/sp-parser/src/extract.rs` (`encode_inline`),
+  `rust/crates/sp-parser/src/images.rs` (`is_generated_image_file`),
+  `rust/crates/sp-engine/src/convert.rs`, `rust/crates/sp-fountain/src/notes.rs`
+  (`inline_images`, `take_inline_images`, `is_inline_img_note`),
+  `rust/crates/sp-epub/src/html.rs` (`Art::fill`), `rust/crates/sp-epub/src/css.rs`
+  (`INLINE_PICTURE_RULES`, `book_css`), `rust/crates/sp-parser/src/first_page.rs`.
+
 ## Kindle files
 
 ### 20. Method Reader's own AZW3 (always on where KFX is not; 2026-10-10; beta until 2026-10-29)

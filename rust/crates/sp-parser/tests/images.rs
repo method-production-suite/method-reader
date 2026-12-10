@@ -946,6 +946,15 @@ mod is_generated_image_file {
     }
 
     #[test]
+    fn an_inline_pictures_name_is_one_of_ours() {
+        assert!(is_generated_image_file("emoji-001.png"));
+        assert!(is_generated_image_file("emoji-1200.png"));
+        assert!(!is_generated_image_file("emoji-01.png"));
+        assert!(!is_generated_image_file("emoji-heart.png"));
+        assert!(!is_generated_image_file("e001.png"));
+    }
+
+    #[test]
     fn a_name_a_person_could_have_chosen_is_not_one_of_ours() {
         // Every one of these passes notes' allowlist, which is why the two
         // predicates are separate: this is the set that may be DELETED.
