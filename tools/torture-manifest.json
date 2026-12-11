@@ -199,5 +199,9 @@
 
   { "entry": "22", "title": "Pictures inside a line: emoji",
     "covered": false,
-    "why": "not yet on a sheet: the torture fixture places no picture the size of a character. Pinned by sp-parser's inline_pictures tests (placement), sp-fountain's notes tests and sp-epub's font-shift tests (the inline figure and its stylesheet rule); a sheet is wanted before its first device pass" }
+    "why": "not yet on a sheet: the torture fixture places no picture the size of a character. Pinned by sp-parser's inline_pictures tests (placement), sp-fountain's notes tests and sp-epub's font-shift tests (the inline figure and its stylesheet rule); a sheet is wanted before its first device pass" },
+
+  { "entry": "23", "title": "A designed title page, rebuilt from its lines",
+    "covered": false,
+    "why": "not yet on a sheet: the torture fixture's title page is one size. Pinned by sp-fountain's serialize tests (the title by size, the written page, where it may sit) and sp-epub's designed_title_page tests (the title page, the body, the option, the stylesheet rule); a sheet is wanted before its first device pass" }
 ]

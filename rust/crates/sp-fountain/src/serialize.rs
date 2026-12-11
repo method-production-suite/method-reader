@@ -163,6 +163,14 @@ pub fn extract_title_meta(elements: &[ScreenplayElement]) -> TitleMeta {
         return TitleMeta::default();
     }
     let by_idx = title_page.iter().position(|el| P.by_line.test(&el.text));
+    let before_by = &title_page[..by_idx.unwrap_or(title_page.len())];
+    if let Some(title) = largest_text(before_by) {
+        let author = by_idx.and_then(|i| author_from(&title_page, i));
+        return TitleMeta {
+            title: Some(title),
+            author,
+        };
+    }
     let Some(by_idx) = by_idx else {
         return TitleMeta {
             title: Some(humanize_caps(js::trim(&title_page[0].text))),
@@ -177,7 +185,80 @@ pub fn extract_title_meta(elements: &[ScreenplayElement]) -> TitleMeta {
         .collect();
     let title = (!parts.is_empty()).then(|| humanize_caps(&parts.join(" ")));
 
-    // Author inline in the by-line ("written by Jane Doe") or the next element.
+    TitleMeta {
+        title,
+        author: author_from(&title_page, by_idx),
+    }
+}
+
+/// How large a title-page line was set, against the script's body size.
+fn size_rank(el: &ScreenplayElement) -> u8 {
+    match el.fmt.and_then(|f| f.size) {
+        Some(SizeStep::Smaller) => 0,
+        None => 1,
+        Some(SizeStep::Larger) => 2,
+        Some(SizeStep::MuchLarger) => 3,
+    }
+}
+
+/// A designed title page sets its title larger than everything else on it,
+/// and may break it across lines or weave a smaller credit between them
+/// ("DE", "A ... FLICK", "LU", "LU"). So when some lines are set larger than
+/// the rest, the title is those largest lines, in order. A plain page, all
+/// one size, answers `None` and keeps the first-line rule.
+fn largest_text(lines: &[&ScreenplayElement]) -> Option<String> {
+    let top = lines.iter().map(|el| size_rank(el)).max()?;
+    if top < 2 || lines.iter().all(|el| size_rank(el) == top) {
+        return None;
+    }
+    let parts: Vec<&str> = lines
+        .iter()
+        .filter(|el| size_rank(el) == top)
+        .map(|el| js::trim(&el.text))
+        .filter(|s| !s.is_empty())
+        .collect();
+    // A word stacked a few letters to a line is one word.
+    let stacked = parts.len() > 1
+        && parts
+            .iter()
+            .all(|p| p.chars().count() <= 3 && !p.contains(char::is_whitespace));
+    let joined = parts.join(if stacked { "" } else { " " });
+    (!joined.is_empty()).then(|| humanize_caps(&joined))
+}
+
+/// A designed title page, rebuilt from its own lines (registry #23): each
+/// readable line centered, with its face and size, the largest (the title)
+/// first and the rest in page order. `None` for a plain title page, all one
+/// size, which the book's own title page already draws well.
+fn designed_title_page(elements: &[ScreenplayElement]) -> Option<Vec<String>> {
+    let lines: Vec<&ScreenplayElement> = elements
+        .iter()
+        .filter(|el| el.is_title_page && el.is_readable && el.kind != ElementType::Image)
+        .filter(|el| !js::trim(&el.text).is_empty())
+        .collect();
+    let top = lines.iter().map(|el| size_rank(el)).max()?;
+    if top < 2 || lines.iter().all(|el| size_rank(el) == top) {
+        return None;
+    }
+    let (title, rest): (Vec<_>, Vec<_>) = lines.into_iter().partition(|el| size_rank(el) == top);
+    Some(
+        title
+            .into_iter()
+            .chain(rest)
+            .map(|el| {
+                let line = collapse_spaces(js::trim(&el.text));
+                match fmt_note(el.fmt.as_ref()) {
+                    Some(note) => format!("> {note} {line} <"),
+                    None => format!("> {line} <"),
+                }
+            })
+            .collect(),
+    )
+}
+
+/// The author: inline in the by-line ("written by Jane Doe") or the next
+/// element.
+fn author_from(title_page: &[&ScreenplayElement], by_idx: usize) -> Option<String> {
     let by_text: Vec<char> = title_page[by_idx].text.chars().collect();
     let m = P.by_line.find_from(&by_text, 0).unwrap();
     let after = m[1].unwrap().1;
@@ -187,15 +268,14 @@ pub fn extract_title_meta(elements: &[ScreenplayElement]) -> TitleMeta {
             .replace_with(&rest, false, |_, _| String::new()),
     )
     .to_owned();
-    let author = if !inline.is_empty() {
+    if !inline.is_empty() {
         Some(inline)
     } else {
         title_page
             .get(by_idx + 1)
             .map(|el| js::trim(&el.text).to_owned())
             .filter(|s| !s.is_empty())
-    };
-    TitleMeta { title, author }
+    }
 }
 
 /// True when this element belongs in the Fountain body. A picture on a title
@@ -399,6 +479,11 @@ pub fn to_fountain(
             head.push(format!("Author: {}", meta.author.as_deref().unwrap()));
         }
         out.push(head.join("\n"));
+    }
+    if let Some(lines) = designed_title_page(&screenplay.elements) {
+        out.push(format!("[[{}]]", crate::notes::TITLE_PAGE_OPEN));
+        out.extend(lines);
+        out.push(format!("[[{}]]", crate::notes::TITLE_PAGE_CLOSE));
     }
 
     let page_offset = if format.show_page_markers {

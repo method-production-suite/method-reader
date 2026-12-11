@@ -14,7 +14,7 @@ use sp_fountain::js::trim;
 use sp_fountain::jsre::{self, Regex};
 use sp_fountain::{
     fmt_classes, inline_images, is_inline_img_note, is_mini_slug, pick_cover, renders_image,
-    strip_notes, take_inline_images,
+    strip_notes, take_inline_images, title_page_range,
 };
 use sp_model::{Dual, FormatOptions, ImageRef, Token, TokenType};
 
@@ -105,6 +105,10 @@ pub struct BookBody {
     pub inline_images: bool,
     /// The picture `pick_cover` made the book's cover, on no page.
     pub cover_image: Option<String>,
+    /// A designed title page rebuilt from its own lines (registry #23), as
+    /// the paragraphs that replace the plain title page's; empty when the
+    /// script has none.
+    pub title_page: Vec<String>,
 }
 
 /// Keep each body file comfortably under Kindle's per-flow size warnings.
@@ -554,7 +558,15 @@ struct SceneSection {
 /// title card that became the cover opens nothing.
 pub fn tokens_to_body(tokens: &[Token], opts: &BodyOptions<'_>) -> BookBody {
     let format = &opts.format;
-    let body: Vec<&Token> = tokens.iter().filter(|t| !t.is_title()).collect();
+    // A rebuilt title page is drawn on the title page, never in the body.
+    let card = title_page_range(tokens).unwrap_or(0..0);
+    let title_page = title_page_lines(&tokens[card.clone()], format);
+    let body: Vec<&Token> = tokens
+        .iter()
+        .enumerate()
+        .filter(|(i, t)| !t.is_title() && !card.contains(i))
+        .map(|(_, t)| t)
+        .collect();
     // The cover is found among ALL the tokens (pick_cover passes over the
     // title page itself), and compared by identity like the TypeScript's.
     let cover = pick_cover(tokens, format, &opts.images);
@@ -659,7 +671,28 @@ pub fn tokens_to_body(tokens: &[Token], opts: &BodyOptions<'_>) -> BookBody {
     flush(&mut pending, &mut out);
     out.used_images = art.used;
     out.inline_images = art.inline_used;
+    out.title_page = title_page;
     out
+}
+
+/// The rebuilt title page's lines as paragraphs: each centered, with its
+/// face and size when font shifts are kept.
+fn title_page_lines(card: &[Token], format: &FormatOptions) -> Vec<String> {
+    card.iter()
+        .filter(|t| t.kind == TokenType::Centered)
+        .map(|t| {
+            let raw = t.text_or_empty();
+            let fmt = if format.preserve_font_shifts {
+                fmt_classes(raw)
+            } else {
+                String::new()
+            };
+            format!(
+                "<p class=\"centered{fmt}\">{}</p>\n",
+                inline_emphasis(&escape_xml(trim(&strip_notes(raw))))
+            )
+        })
+        .collect()
 }
 
 /// One picture by name, for the preview: the bytes a figure's data: URI
@@ -708,7 +741,7 @@ pub fn preview_with_bold_speech(
         .files
         .first()
         .map_or_else(|| xhtml_doc("Script", ""), |f| f.xhtml.clone());
-    let css = book_css(format, &body.used_images, body.inline_images);
+    let css = book_css(format, &body.used_images, body.inline_images, false);
     // .replace(/<link rel="stylesheet"[^>]*\/>/, () => ...): the first one.
     P.stylesheet_link
         .replace_with(&doc, false, |_, _| format!("<style>\n{css}</style>"))

@@ -298,7 +298,28 @@ fn nav_xhtml(meta: &BookMeta, body: &BookBody, include_title_page: bool) -> Stri
     )
 }
 
-fn title_page_xhtml(meta: &BookMeta) -> String {
+fn title_page_xhtml(meta: &BookMeta, designed: &[String]) -> String {
+    // A designed title page (registry #23) is drawn from its own lines; the
+    // title still names the document.
+    if !designed.is_empty() {
+        return format!(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>
+<!DOCTYPE html>
+<html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\">
+<head>
+<title>{title}</title>
+<link rel=\"stylesheet\" type=\"text/css\" href=\"style.css\"/>
+</head>
+<body>
+<section class=\"titlepage designed\" epub:type=\"titlepage\">
+{lines}</section>
+</body>
+</html>
+",
+            title = escape_xml(&meta.title),
+            lines = designed.concat(),
+        );
+    }
     let author = match meta.author.as_deref() {
         Some(a) if !a.is_empty() => format!(
             "<p class=\"credit\">Written by</p>\n<p class=\"author\">{}</p>\n",
@@ -437,13 +458,19 @@ pub fn build_epub(
     // The figure rules ride only in a book whose pages show a figure.
     zip.file(
         "OEBPS/style.css",
-        book_css(format, &body.used_images, body.inline_images).as_bytes(),
+        book_css(
+            format,
+            &body.used_images,
+            body.inline_images,
+            !body.title_page.is_empty() && format.include_title_page,
+        )
+        .as_bytes(),
         Method::Deflated,
     );
     if format.include_title_page {
         zip.file(
             "OEBPS/titlepage.xhtml",
-            title_page_xhtml(meta).as_bytes(),
+            title_page_xhtml(meta, &body.title_page).as_bytes(),
             Method::Deflated,
         );
     }

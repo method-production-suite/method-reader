@@ -24,7 +24,7 @@ pub use read::{ReadError, osf_to_fountain};
 use sp_model::{Token, TokenType};
 
 use sp_fdx::{TextRun, text_runs};
-use sp_fountain::{is_mini_slug, js, strip_notes};
+use sp_fountain::{is_mini_slug, js, strip_notes, title_page_range};
 
 /// The root's `version` attribute. ONE constant. The format calls itself
 /// 2.0, and the SDK's own 2.0 example document declares "30" (its 1.2
@@ -211,8 +211,11 @@ fn render_body(tokens: &[Token], out: &mut String) {
     // The published examples mark a dual exchange on its FIRST cue only.
     let mut dual_cue_pending = false;
 
-    for t in tokens {
-        if t.is_title() {
+    // A rebuilt title page (registry #23) is the book's, not the script's
+    // body: this file keeps its own title page.
+    let card = title_page_range(tokens).unwrap_or(0..0);
+    for (i, t) in tokens.iter().enumerate() {
+        if t.is_title() || card.contains(&i) {
             continue;
         }
         match t.kind {
