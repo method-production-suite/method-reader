@@ -1,6 +1,6 @@
 # Reading a script by its own style sheet
 
-Status: proposed, 2026-12-10. Increment 0 is next.
+Status: proposed, 2026-12-10. Increments 0 and 1 are built; 2 is next.
 
 ## The problem
 
@@ -186,6 +186,17 @@ Each one lands alone, in its own pull request, measured.
    by `method-reader --explain` and an xtask report, with each style's
    members' current roles. No output change; this is where a style sheet
    that misreads a script shows up first.
+   Built: `sp-parser/src/style_sheet.rs`, `method-reader <pdf>
+   --explain` and `cargo xtask style-sheet`. On every layout-fuzz sheet
+   the learned styles separate the true roles 99.1% or better (the rest is
+   capitals at the action column: a heading, a shot or action by its
+   words), including the sheets today's rules read worst: the centered
+   cues there are one style, which today's parser splits between cue,
+   action and page furniture. On the real scripts, the plain ones use 8 to
+   12 styles and 97.4 to 99.8% of paragraphs take their style's commonest
+   role today; the designed one uses 37. Its mixed styles are where the
+   probe said they would be: capitals at the action column, and right-set
+   transitions read as action.
 2. **Look layer**: every element carries its style's look; `align.rs` and
    the font-shift notes come from the style sheet. Plain scripts should
    not change; designed scripts keep their presentation.

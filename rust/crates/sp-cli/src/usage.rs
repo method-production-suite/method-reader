@@ -76,6 +76,8 @@ Options:
   --progress             emit NDJSON progress to STDERR while converting
   --debug                also write the classified elements beside the book,
                          as <book>.elements.json
+  --explain              print the style sheet and page frame the parser learns
+                         from a PDF's own page, and stop (writes nothing)
   -h, --help             show this help
       --version          print the version and exit
 

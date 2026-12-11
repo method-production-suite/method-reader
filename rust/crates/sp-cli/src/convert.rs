@@ -45,6 +45,7 @@ const SPECS: &[Spec] = &[
     flag("json"),
     flag("progress"),
     flag("debug"),
+    flag("explain"),
     short(flag("help"), 'h'),
     flag("version"),
 ];
@@ -180,6 +181,36 @@ fn conversion_failed(err: ConvertError) -> Stop {
     }
 }
 
+/// The flags `--explain` takes: it reads one PDF and writes nothing.
+const EXPLAIN_TAKES: &[&str] = &["explain", "json"];
+
+/// `--explain`: print the page frame and style sheet the parser learns from
+/// the PDF (or, with `--json`, the same as one object), and stop.
+fn explain(io: &mut Io, parsed: &args::Parsed, input: &str, is_pdf: bool) -> Run {
+    if let Some(other) = SPECS
+        .iter()
+        .map(|s| s.name)
+        .find(|n| !EXPLAIN_TAKES.contains(n) && parsed.values.contains_key(*n))
+    {
+        return Err(Stop::usage(format!(
+            "--explain writes nothing and takes only --json, not --{other}"
+        )));
+    }
+    if !is_pdf {
+        return Err(Stop::usage(
+            "--explain reads a PDF: the style sheet is learned from the page",
+        ));
+    }
+    let bytes = fsx::read(input).map_err(|e| read_failed(&e))?;
+    let sheet = sp_engine::convert::explain_pdf(bytes).map_err(conversion_failed)?;
+    if io.json {
+        io.ok(serde_json::to_value(&sheet).map_err(|e| Stop::internal(e.to_string()))?);
+    } else {
+        io.say(sheet.report().trim_end());
+    }
+    Err(Stop::Exit(0))
+}
+
 /// `mapConversionError`'s filesystem half, for the input read.
 fn read_failed(err: &EngineError) -> Stop {
     match sp_engine::errors::map_read_error(err) {
@@ -231,6 +262,9 @@ pub fn run(io: &mut Io, argv: &[String]) -> Run {
     let is_fountain = ext == ".fountain" || ext == ".txt";
     // OSF in: read into a .fountain text, then converted as one.
     let is_osf = ext == ".osf";
+    if parsed.flag("explain") {
+        return explain(io, &parsed, input, is_pdf);
+    }
     let fountain_flag = parsed.string("fountain");
     let no_fountain = parsed.flag("no-fountain");
     let output = parsed.string("output");

@@ -148,7 +148,7 @@ pub fn findings(elements: &[Value]) -> Vec<Finding> {
 }
 
 /// Every PDF under `dir`, at any depth, sorted.
-fn pdfs_under(dir: &Path, out: &mut Vec<PathBuf>) {
+pub fn pdfs_under(dir: &Path, out: &mut Vec<PathBuf>) {
     let Ok(read) = std::fs::read_dir(dir) else {
         return;
     };

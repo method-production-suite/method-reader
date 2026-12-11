@@ -38,6 +38,8 @@ cargo xtask parity          # the release CLI against the TypeScript's frozen an
 cargo xtask audit-corpus    # every real script: count the shapes of a misread speech
 cargo xtask layout-fuzz     # role accuracy on one invented script under many style sheets
 cargo xtask corpus-diff --old-ref main   # every real script, old build against new
+cargo xtask style-sheet     # the style sheet the parser learns, against the fuzzer's truth
+cargo run -p sp-cli --bin method-reader -- <pdf> --explain   # one script's learned sheet
 epubcheck <out.epub>        # validate output (brew-installed)
 cargo xtask capture-screens # retake README + site pictures (needs Chrome; macOS)
 cargo xtask review-screens --out <page.html>   # which pictures changed, old beside new
@@ -269,6 +271,17 @@ The crates, in the order a conversion passes through them (each one's
   the old build and this one and counts changed paragraphs by role
   (`--show` prints each with its neighbours; local only: real text). A
   parser change ships with both.
+- **The page carries its own style sheet.** `sp-parser/src/style_sheet.rs`
+  learns it from where each paragraph sits (a column by its left edge, a
+  centered line by its middle, a right-set one by its right edge), its
+  case, size and face, plus the page frame (what recurs at the top or
+  bottom, the line pitch, the blank line). It is REPORT ONLY for now
+  (spec: docs/superpowers/specs/2026-12-10-learned-style-sheet-design.md,
+  increment 1): `parse_with_paragraphs` returns exactly what `parse_lines`
+  does, and sp-parser's tests/style_sheet.rs holds that. `method-reader
+  <pdf> --explain` prints one script's sheet; `cargo xtask style-sheet`
+  scores the sheet against the fuzzer's true roles (`--corpus` for the
+  real scripts, numbered).
 - **Rebuild `torture.pdf` before any device pass.** A stale build once put
   an already-fixed defect in front of a reviewer and nearly cost a verdict.
 
