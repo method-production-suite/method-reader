@@ -273,3 +273,66 @@ mod suppress_boilerplate_recurrence {
         );
     }
 }
+
+/// Where the parser knows where each line sat, furniture is what recurs IN
+/// ONE PLACE. A name that recurs wherever the story puts it is not.
+mod recurrence_in_place {
+    use super::{ElementType, ScreenplayElement, action};
+
+    const PAGES: u32 = 10;
+
+    fn at(id: &str, text: &str, page: u32, y: f64) -> ScreenplayElement {
+        ScreenplayElement {
+            y: Some(y),
+            ..action(id, text, page)
+        }
+    }
+
+    /// Every page: a line of story (the same words, at a height that moves),
+    /// then `extra` on that page.
+    fn pages(extra: impl Fn(u32) -> Option<ScreenplayElement>) -> Vec<ScreenplayElement> {
+        let mut els = Vec::new();
+        for p in 1..=PAGES {
+            let y = 600.0 - f64::from(p) * 13.0;
+            els.push(at(&format!("a{p}"), "The kettle ticks on the stove.", p, y));
+            if let Some(e) = extra(p) {
+                els.push(e);
+            }
+        }
+        els
+    }
+
+    fn kinds_of(out: &[ScreenplayElement], text: &str) -> Vec<ElementType> {
+        out.iter()
+            .filter(|e| e.text.starts_with(text))
+            .map(|e| e.kind)
+            .collect()
+    }
+
+    #[test]
+    fn a_name_on_every_page_at_a_different_height_is_kept() {
+        let els = pages(|p| Some(at(&format!("n{p}"), "ODA", p, 700.0 - f64::from(p) * 37.0)));
+        let out = sp_parser::boilerplate::suppress_boilerplate(&els, PAGES);
+        assert!(kinds_of(&out, "ODA").iter().all(|k| *k == ElementType::Action));
+    }
+
+    #[test]
+    fn a_watermark_in_one_place_is_still_furniture() {
+        let els = pages(|p| Some(at(&format!("w{p}"), "PROPERTY OF THE LIGHTHOUSE", p, 400.0)));
+        let out = sp_parser::boilerplate::suppress_boilerplate(&els, PAGES);
+        assert!(kinds_of(&out, "PROPERTY").iter().all(|k| *k == ElementType::PageNumber));
+    }
+
+    #[test]
+    fn a_header_carrying_the_page_number_is_one_recurring_line() {
+        let els = pages(|p| {
+            Some(at(&format!("h{p}"), &format!("NINE SHEETS - BLUE REVISION {p}."), p, 760.0))
+        });
+        let out = sp_parser::boilerplate::suppress_boilerplate(&els, PAGES);
+        let kinds = kinds_of(&out, "NINE SHEETS");
+        assert_eq!(kinds.len(), PAGES as usize);
+        assert!(kinds.iter().all(|k| *k == ElementType::PageNumber), "{kinds:?}");
+        // The story line, the same words on every page but in the flow: kept.
+        assert!(kinds_of(&out, "The kettle").iter().all(|k| *k == ElementType::Action));
+    }
+}
