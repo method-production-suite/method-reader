@@ -7891,6 +7891,8 @@ dependencies = [
  "sp-fountain",
  "sp-mobi",
  "sp-model",
+ "sp-parser",
+ "sp-pdf",
  "sp-release",
  "sp-update-config",
  "tar",
