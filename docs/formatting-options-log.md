@@ -2152,6 +2152,47 @@ engine needs to change.
   `rust/crates/sp-epub/src/html.rs` (`Art::fill`), `rust/crates/sp-epub/src/css.rs`
   (`INLINE_PICTURE_RULES`, `book_css`), `rust/crates/sp-parser/src/first_page.rs`.
 
+### 23. A designed title page, rebuilt from its lines (shown under `includeTitlePage`; 2026-12-10)
+- **What:** a title page set in more than one size (a large display title,
+  a smaller credit, perhaps woven between the title's lines) becomes the
+  book's title page, line by line, each centered with its face and size.
+  A plain title page, all one size, keeps the book's own (#11).
+- **The title:** when some title-page lines are larger than the rest, the
+  largest lines are the title, in page order, before the by-line rule is
+  asked. A word stacked a few letters to a line ("KI", "TE", "FLY") is read
+  as one word. Before this entry the first line was the title, which on a
+  page with a small credit woven through the title was a single letter.
+- **How:** the serializer writes the page's readable lines between two
+  notes, `[[title page]]` and `[[end title page]]`, ahead of the first
+  scene, the largest first and the rest in page order, each as a centered
+  line with its `[[fmt: ...]]` note (#18). `title_page_range` in
+  sp-fountain's notes.rs is the one test for where such a page sits; every
+  renderer asks it. The EPUB draws those lines as `titlepage.xhtml`
+  (`section.titlepage.designed`, set close by a rule that rides only in a
+  book that has one), the MOBI as its centered title page, and neither
+  shows them in the body. With `includeTitlePage` off they go with the
+  title page. The FDX and the OSF keep their own title pages and skip them.
+- **Why text, not a picture of the page:** drawing the page needs a PDF
+  rasterizer, and the one available compiles in picture decoders this app
+  keeps out on purpose (deny.toml) and runs a font and graphics engine on
+  untrusted files. Text also reflows, reads aloud and searches. The owner
+  chose text (2026-12-10). The original faces are not carried, only the
+  family bucket and size step #18 already measures.
+- **Measured on the real corpus (2026-12-10):** the five plain scripts'
+  title pages are one size and do not change. The designed script that
+  prompted this entry gets its stacked display title, its credit and its
+  draft line on the title page, and its title, stacked two letters to a
+  line with a credit woven between, no longer comes out as one letter.
+- **Not yet:** no device pass. Letterspaced type on a title page is read
+  as its letters with spaces between, as in the body.
+- **Code:** `rust/crates/sp-fountain/src/serialize.rs` (`largest_text`,
+  `designed_title_page`), `rust/crates/sp-fountain/src/notes.rs`
+  (`title_page_range`), `rust/crates/sp-epub/src/html.rs`
+  (`title_page_lines`), `rust/crates/sp-epub/src/build.rs`
+  (`title_page_xhtml`), `rust/crates/sp-epub/src/css.rs`
+  (`DESIGNED_TITLE_PAGE_RULES`), `rust/crates/sp-mobi/src/html.rs`,
+  `rust/crates/sp-fdx/src/lib.rs`, `rust/crates/sp-osf/src/lib.rs`.
+
 ## Kindle files
 
 ### 20. Method Reader's own AZW3 (always on where KFX is not; 2026-10-10; beta until 2026-10-29)

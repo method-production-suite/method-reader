@@ -364,3 +364,33 @@ pub fn image_note_files(fountain_text: &str) -> Result<Vec<String>, FountainErro
     }
     Ok(files)
 }
+
+/// The note that opens a rebuilt title page in the body (registry #23).
+pub const TITLE_PAGE_OPEN: &str = "title page";
+/// The note that closes it.
+pub const TITLE_PAGE_CLOSE: &str = "end title page";
+
+fn is_note(t: &sp_model::Token, inner: &str) -> bool {
+    t.kind == TokenType::Note && t.text.as_deref().map(js::trim) == Some(inner)
+}
+
+/// Where a rebuilt title page sits among `tokens`: from its opening note to
+/// its closing one, both included. A designed title page is written as its
+/// own lines, each with its size and face, between `[[title page]]` and
+/// `[[end title page]]`, ahead of the first scene; every renderer draws
+/// those lines as the book's title page (or leaves them out with it) and
+/// keeps them off the body. `None` when there is none, or it is unclosed,
+/// or it comes after a scene heading.
+pub fn title_page_range(tokens: &[sp_model::Token]) -> Option<std::ops::Range<usize>> {
+    let first_scene = tokens
+        .iter()
+        .position(|t| t.kind == TokenType::SceneHeading)
+        .unwrap_or(tokens.len());
+    let open = tokens[..first_scene]
+        .iter()
+        .position(|t| is_note(t, TITLE_PAGE_OPEN))?;
+    let close = tokens[open..first_scene]
+        .iter()
+        .position(|t| is_note(t, TITLE_PAGE_CLOSE))?;
+    Some(open..open + close + 1)
+}

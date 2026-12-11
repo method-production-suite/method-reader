@@ -1615,9 +1615,11 @@ mod font_shifts {
         );
         assert_eq!(body.used_images, vec!["emoji-001.png"]);
         assert!(body.inline_images);
-        let css = sp_epub::book_css(&DEFAULT_FORMAT_OPTIONS, &body.used_images, true);
+        let css = sp_epub::book_css(&DEFAULT_FORMAT_OPTIONS, &body.used_images, true, false);
         assert!(css.contains("img.inline"));
-        assert!(!sp_epub::book_css(&DEFAULT_FORMAT_OPTIONS, &[], false).contains("img.inline"));
+        assert!(
+            !sp_epub::book_css(&DEFAULT_FORMAT_OPTIONS, &[], false, false).contains("img.inline")
+        );
     }
 
     #[test]
@@ -1897,5 +1899,63 @@ mod characters_xml_cannot_carry {
         ] {
             assert!(seen.contains(kept), "the book lost {kept:?}");
         }
+    }
+}
+
+mod designed_title_page {
+    use super::*;
+
+    const SRC: &str = "Title: Kitefly\n\n[[title page]]\n\n> [[fmt: sans +2]] KITE <\n\n> [[fmt: +1]] a picture <\n\n> Draft: 01.02.03 <\n\n[[end title page]]\n\nINT. PIER - DAY\n\nGulls wheel.\n";
+
+    fn built(format: &FormatOptions) -> Vec<u8> {
+        build_epub(
+            &meta("Kitefly", None),
+            &body_of(SRC, format, &[]),
+            format,
+            &[],
+            EPOCH,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn its_lines_are_the_title_page_with_their_sizes() {
+        let page = entry_text(&built(&DEFAULT_FORMAT_OPTIONS), "OEBPS/titlepage.xhtml").unwrap();
+        assert!(page.contains("<section class=\"titlepage designed\""));
+        assert!(page.contains("<p class=\"centered fmt-sans fmt-plus2\">KITE</p>"));
+        assert!(page.contains("<p class=\"centered fmt-plus1\">a picture</p>"));
+        assert!(page.contains("<p class=\"centered\">Draft: 01.02.03</p>"));
+        assert!(!page.contains("<h1>"));
+    }
+
+    #[test]
+    fn its_lines_never_reach_the_body() {
+        let body = body_of(SRC, &DEFAULT_FORMAT_OPTIONS, &[]);
+        let html: String = body.files.iter().map(|f| f.xhtml.as_str()).collect();
+        assert!(!html.contains("KITE"));
+        assert!(html.contains("Gulls wheel."));
+        assert_eq!(body.title_page.len(), 3);
+    }
+
+    #[test]
+    fn without_the_title_page_option_it_is_left_out_with_it() {
+        let format = FormatOptions {
+            include_title_page: false,
+            ..DEFAULT_FORMAT_OPTIONS
+        };
+        let bytes = built(&format);
+        assert!(entry_text(&bytes, "OEBPS/titlepage.xhtml").is_none());
+        let body = entry_text(&bytes, "OEBPS/text/body001.xhtml").unwrap();
+        assert!(!body.contains("KITE"));
+    }
+
+    #[test]
+    fn its_close_setting_rides_only_in_a_book_that_has_one() {
+        let css = entry_text(&built(&DEFAULT_FORMAT_OPTIONS), "OEBPS/style.css").unwrap();
+        assert!(css.contains("section.titlepage p.centered"));
+        assert!(
+            !sp_epub::book_css(&DEFAULT_FORMAT_OPTIONS, &[], false, false)
+                .contains("section.titlepage p.centered")
+        );
     }
 }

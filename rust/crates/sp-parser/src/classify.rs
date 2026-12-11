@@ -39,6 +39,11 @@ pub static PRIMARY_SLUG: LazyLock<Regex> =
 static TRANSITION: LazyLock<Regex> = LazyLock::new(|| js::re(r"^[A-Z\s]+:$"));
 static PAGE_NUMBER_BARE: LazyLock<Regex> = LazyLock::new(|| js::re(r"^\d+\.?$"));
 static PAGE_NUMBER_DASHED: LazyLock<Regex> = LazyLock::new(|| js::re(r"^-\s*\d+\s*-$"));
+// Front matter numbers its pages in small roman numerals ("ii."), up to
+// xxxix, which no front matter reaches. Lowercase only, and a real numeral
+// only: a short word made of the same letters ("mix.", "mild.") is not one.
+static PAGE_NUMBER_ROMAN: LazyLock<Regex> =
+    LazyLock::new(|| js::re(r"^(?:x{0,3}(?:ix|iv|v?i{1,3}|v)|x{1,3})\.?$"));
 static PAGE_NUMBER_LABELED: LazyLock<Regex> =
     LazyLock::new(|| js::re_i(r"^(?:page|p\.)\s*\d+\.?$"));
 // Shooting script scene numbers: "2.2.", "1A.", "42.", "1-A.", "A1.", "1A", "2.2"
@@ -188,7 +193,27 @@ pub fn classify_block(
     // Dashed ("- 42 -") and labeled ("Page 42") formats require moderate
     // indent.
     let trimmed = js::trim(text);
+    // Except an answer. "How old are you?" "28." A bare number set in the
+    // dialogue column straight under a cue (or its parenthetical) is what
+    // the character says; a printed page number sits in the margin, never
+    // there.
+    if PAGE_NUMBER_BARE.is_match(trimmed)
+        && (R::DIALOGUE_MIN..=R::DIALOGUE_MAX).contains(&indent)
+        && prev_element.is_some_and(|p| {
+            p.page_num == block.page_num
+                && matches!(p.kind, ElementType::Character | ElementType::Parenthetical)
+        })
+        && let Some(who) = current_character.clone()
+    {
+        return ScreenplayElement {
+            character: Some(who),
+            ..with(ElementType::Dialogue)
+        };
+    }
     if PAGE_NUMBER_BARE.is_match(trimmed) {
+        return with(ElementType::PageNumber);
+    }
+    if PAGE_NUMBER_ROMAN.is_match(trimmed) {
         return with(ElementType::PageNumber);
     }
     if PAGE_NUMBER_DASHED.is_match(trimmed) || PAGE_NUMBER_LABELED.is_match(&js::ci(trimmed)) {

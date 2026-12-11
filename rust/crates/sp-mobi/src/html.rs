@@ -21,7 +21,9 @@ use std::collections::HashSet;
 use std::sync::LazyLock;
 
 use sp_fountain::jsre::{Regex, group};
-use sp_fountain::{fmt_size_step, is_mini_slug, js, pick_cover, renders_image, strip_notes};
+use sp_fountain::{
+    fmt_size_step, is_mini_slug, js, pick_cover, renders_image, strip_notes, title_page_range,
+};
 use sp_model::{FormatOptions, SizeStep, Token, TokenType};
 
 /// The title and author the title page shows.
@@ -232,8 +234,29 @@ pub fn tokens_to_mobi_html(
         pending_marker: None,
     };
 
+    // A designed title page rebuilt from its own lines (registry #23) is
+    // drawn here in place of the plain one, and never in the body.
+    let card = title_page_range(tokens).unwrap_or(0..0);
+    let designed: Vec<String> = tokens[card.clone()]
+        .iter()
+        .filter(|t| t.kind == TokenType::Centered)
+        .map(|t| {
+            let raw = t.text_or_empty();
+            let text = inline(&esc(js::trim(&strip_notes(raw))));
+            match fmt_size_step(raw).filter(|_| format.preserve_font_shifts) {
+                Some(step) => format!("<font size=\"{}\">{text}</font>", size_word(step)),
+                None => text,
+            }
+        })
+        .collect();
     // Title page (registry #11's MOBI arm).
-    if format.include_title_page {
+    if format.include_title_page && !designed.is_empty() {
+        o.out.push(format!(
+            "<center><br/><br/>{}</center>",
+            designed.join("<br/>")
+        ));
+        o.break_page();
+    } else if format.include_title_page {
         o.out.push("<center>".to_owned());
         o.out.push(format!(
             "<br/><br/><br/><b><font size=\"+2\">{}</font></b>",
@@ -252,7 +275,11 @@ pub fn tokens_to_mobi_html(
     // The pictures this book has records for.
     let in_book: HashSet<String> = art.order.iter().cloned().collect();
 
-    for t in tokens.iter().filter(|t| !t.is_title()) {
+    for (_, t) in tokens
+        .iter()
+        .enumerate()
+        .filter(|(i, t)| !t.is_title() && !card.contains(i))
+    {
         let raw = t.text_or_empty();
         // Read the shift before stripping: notes are invisible by spec.
         let step = if format.preserve_font_shifts {

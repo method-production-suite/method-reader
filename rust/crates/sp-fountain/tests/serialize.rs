@@ -94,6 +94,98 @@ fn non_readable_contact_info_is_never_the_author() {
     assert_eq!(meta.author.as_deref(), Some("Imaginaria Nobody"));
 }
 
+#[test]
+fn the_largest_lines_are_the_title_even_with_a_credit_woven_between() {
+    let big = |t: &str| {
+        el(Action, t)
+            .title_page()
+            .fmt(None, Some(SizeStep::MuchLarger))
+    };
+    let mid = |t: &str| el(Action, t).title_page().fmt(None, Some(SizeStep::Larger));
+    let meta = extract_title_meta(&[
+        mid("A"),
+        big("KI"),
+        mid("Wilhelmina Quill"),
+        big("TE"),
+        mid("picture"),
+        big("FLY"),
+        el(Action, "Draft: 01.02.03").title_page(),
+        el(Scene, "INT. HOUSE - DAY").page(2),
+    ]);
+    assert_eq!(meta.title.as_deref(), Some("Kitefly"));
+    assert_eq!(meta.author, None);
+}
+
+#[test]
+fn a_larger_title_over_a_by_line_keeps_its_author() {
+    let meta = extract_title_meta(&[
+        el(Action, "a story of").title_page(),
+        el(Action, "MOONQUAKE JAMBOREE")
+            .title_page()
+            .fmt(None, Some(SizeStep::Larger)),
+        el(Action, "Written by").title_page(),
+        el(Action, "Fenwick Sprocket").title_page(),
+    ]);
+    assert_eq!(meta.title.as_deref(), Some("Moonquake Jamboree"));
+    assert_eq!(meta.author.as_deref(), Some("Fenwick Sprocket"));
+}
+
+#[test]
+fn a_title_page_all_one_larger_size_keeps_the_first_line_rule() {
+    let meta = extract_title_meta(&[
+        el(Action, "ZEPPELIN")
+            .title_page()
+            .fmt(None, Some(SizeStep::Larger)),
+        el(Action, "PICNIC")
+            .title_page()
+            .fmt(None, Some(SizeStep::Larger)),
+    ]);
+    assert_eq!(meta.title.as_deref(), Some("Zeppelin"));
+}
+
+#[test]
+fn a_designed_title_page_is_written_as_its_own_lines_title_first() {
+    let sp = screenplay(vec![
+        el(Action, "a picture by")
+            .title_page()
+            .fmt(None, Some(SizeStep::Larger)),
+        el(Action, "KITE")
+            .title_page()
+            .fmt(Some(FamilyBucket::Sans), Some(SizeStep::MuchLarger)),
+        el(Action, "Draft: 01.02.03").title_page(),
+        el(Scene, "INT. PIER - DAY").page(2),
+    ]);
+    let text = fountain(&sp);
+    assert!(text.contains(
+        "[[title page]]\n\n> [[fmt: sans +2]] KITE <\n\n> [[fmt: +1]] a picture by <\n\n> Draft: 01.02.03 <\n\n[[end title page]]"
+    ));
+    let toks = tokens(&text);
+    let range = sp_fountain::title_page_range(&toks).expect("a closed title page");
+    assert!(
+        toks[range]
+            .iter()
+            .all(|t| t.kind != TokenType::SceneHeading)
+    );
+}
+
+#[test]
+fn a_plain_title_page_writes_no_rebuilt_one() {
+    let sp = screenplay(vec![
+        el(Action, "ZEPPELIN PICNIC").title_page(),
+        el(Action, "Written by").title_page(),
+        el(Scene, "INT. PIER - DAY").page(2),
+    ]);
+    assert!(!fountain(&sp).contains("[[title page]]"));
+}
+
+#[test]
+fn an_unclosed_or_late_title_page_note_is_not_a_title_page() {
+    let unclosed = tokens("[[title page]]\n\n> KITE <\n\nINT. PIER - DAY\n\nGulls.\n");
+    assert_eq!(sp_fountain::title_page_range(&unclosed), None);
+    let late = tokens("INT. PIER - DAY\n\n[[title page]]\n\n> KITE <\n\n[[end title page]]\n");
+    assert_eq!(sp_fountain::title_page_range(&late), None);
+}
+
 // ── toFountain ───────────────────────────────────────────
 
 #[test]

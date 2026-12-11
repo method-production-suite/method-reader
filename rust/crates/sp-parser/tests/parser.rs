@@ -565,6 +565,45 @@ mod classify_block {
         }
 
         #[test]
+        fn a_number_answered_under_a_cue_is_dialogue() {
+            let cue = classify(&make_block("WREN", 42.0), None);
+            assert_eq!(cue.kind, ElementType::Character);
+            let answer = classify(&make_block("28.", 29.0), Some(&cue));
+            assert_eq!(answer.kind, ElementType::Dialogue);
+            assert_eq!(answer.character.as_deref(), Some("WREN"));
+        }
+
+        #[test]
+        fn a_number_in_the_margin_after_a_cue_is_still_a_page_number() {
+            let cue = classify(&make_block("WREN", 42.0), None);
+            let number = classify(&make_block("28.", 85.0), Some(&cue));
+            assert_eq!(number.kind, ElementType::PageNumber);
+        }
+
+        #[test]
+        fn a_number_in_the_dialogue_column_after_action_is_still_a_page_number() {
+            let action = classify(&make_block("Wren counts the gulls.", 18.0), None);
+            let number = classify(&make_block("28.", 29.0), Some(&action));
+            assert_eq!(number.kind, ElementType::PageNumber);
+        }
+
+        #[test]
+        fn small_roman_front_matter_numbers_are_page_numbers() {
+            for n in ["i", "ii.", "iv.", "v", "ix.", "xii.", "xxxix."] {
+                let result = classify(&make_block(n, 10.0), None);
+                assert_eq!(result.kind, ElementType::PageNumber, "{n}");
+            }
+        }
+
+        #[test]
+        fn words_spelled_in_roman_letters_are_not_page_numbers() {
+            for w in ["mix.", "mild.", "civic.", "vivid", "II.", "iiii."] {
+                let result = classify(&make_block(w, 10.0), None);
+                assert_ne!(result.kind, ElementType::PageNumber, "{w}");
+            }
+        }
+
+        #[test]
         fn dashed_page_number_format_42() {
             let block = make_block("- 42 -", 45.0);
             let result = classify(&block, None);

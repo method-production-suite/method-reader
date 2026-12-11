@@ -28,7 +28,7 @@ mod js;
 
 use sp_model::{Token, TokenType};
 
-use sp_fountain::{is_mini_slug, opening_page, page_marker_label, strip_notes};
+use sp_fountain::{is_mini_slug, opening_page, page_marker_label, strip_notes, title_page_range};
 
 /// The FinalDraft root's Version attribute. ONE constant, because the
 /// owner's Final Draft is an older licence and this may have to come down:
@@ -454,8 +454,11 @@ fn render_body(tokens: &[Token], measures: Option<&[SceneMeasure]>) -> Vec<Strin
     // Dual dialogue gathers both speeches, then lands as one wrapper.
     let mut dual: Option<Vec<String>> = None;
 
-    for t in tokens {
-        if t.is_title() {
+    // A rebuilt title page (registry #23) is the book's, not the script's
+    // body: this file keeps its own title page.
+    let card = title_page_range(tokens).unwrap_or(0..0);
+    for (i, t) in tokens.iter().enumerate() {
+        if t.is_title() || card.contains(&i) {
             continue;
         }
         match t.kind {

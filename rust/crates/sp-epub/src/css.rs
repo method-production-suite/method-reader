@@ -458,13 +458,30 @@ img.inline {
 }
 ";
 
+/// A designed title page rebuilt from its own lines (registry #23): set
+/// close, as a stacked title is on the page. In the sheet only when the book
+/// has one.
+pub const DESIGNED_TITLE_PAGE_RULES: &str = "
+section.titlepage p.centered {
+  margin: 0.2em 0;
+}
+";
+
 /// The stylesheet for a book whose body is `body`: the screenplay sheet,
-/// its figure rules if a page shows a figure, and its inline picture rule if
-/// a line shows one.
-pub fn book_css(o: &FormatOptions, used_images: &[String], inline_images: bool) -> String {
+/// its figure rules if a page shows a figure, its inline picture rule if a
+/// line shows one, and the designed title page's rule if it has one.
+pub fn book_css(
+    o: &FormatOptions,
+    used_images: &[String],
+    inline_images: bool,
+    designed_title_page: bool,
+) -> String {
     let mut css = screenplay_css(o, !used_images.is_empty());
     if inline_images {
         css.push_str(INLINE_PICTURE_RULES);
+    }
+    if designed_title_page {
+        css.push_str(DESIGNED_TITLE_PAGE_RULES);
     }
     css
 }
