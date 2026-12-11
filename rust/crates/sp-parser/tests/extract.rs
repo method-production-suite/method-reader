@@ -270,6 +270,46 @@ mod group_items_into_lines {
     }
 
     #[test]
+    fn a_right_column_starting_left_of_the_guessed_boundary_stays_right() {
+        // Found on a Kindle, 2026-12: in several scripts the right column's
+        // speech starts at 54% of the page, about 1.6in left of its cue, and
+        // only a few characters after the left column ends. The boundary
+        // guess (the right cue less 13% of the page) sat right of that
+        // start, so every right-hand line joined the left speech and the
+        // right cue was left bare. A gap two characters wide inside a dual
+        // region is the column edge.
+        let lines = group_items_into_lines(
+            &[
+                item("MARGO", 190.0, 700.0),
+                item("DEV", 428.0, 700.0),
+                item("Please do not mention any of that", 108.0, 688.0),
+                item("And then the whole tinfoil", 332.0, 688.0),
+                item("business again.", 108.0, 676.0),
+                item("thing in the garage!", 332.0, 676.0),
+                item(
+                    "She pulls out one earbud, surprised, and turns to the door.",
+                    108.0,
+                    652.0,
+                ),
+            ],
+            612.0,
+            1,
+        );
+        assert_eq!(
+            texts(&lines),
+            [
+                "MARGO",
+                "Please do not mention any of that",
+                "business again.",
+                "DEV",
+                "And then the whole tinfoil",
+                "thing in the garage!",
+                "She pulls out one earbud, surprised, and turns to the door.",
+            ]
+        );
+    }
+
+    #[test]
     fn a_second_dual_cue_pair_starts_a_new_pair_of_speeches() {
         let lines = group_items_into_lines(
             &[
