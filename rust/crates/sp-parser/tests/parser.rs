@@ -977,8 +977,18 @@ mod group_blocks {
         let mut lines = Vec::new();
         let mut y = 720.0;
         for n in 0..12 {
-            lines.push(make_line(&format!("Paragraph {n} starts here."), 10.0, y, 1));
-            lines.push(make_line("And runs on to a second line.", 10.0, y - pitch, 1));
+            lines.push(make_line(
+                &format!("Paragraph {n} starts here."),
+                10.0,
+                y,
+                1,
+            ));
+            lines.push(make_line(
+                "And runs on to a second line.",
+                10.0,
+                y - pitch,
+                1,
+            ));
             y -= pitch + gap;
         }
         lines

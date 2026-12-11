@@ -60,9 +60,10 @@ fn centered_cues_are_one_style_where_today_s_rules_lose_them() {
         .expect("a cue style");
     assert_eq!(truth[cue].len(), 1, "{:?}", truth[cue]);
     assert_eq!(truth[cue][0].1, 140);
-    // Today the parser splits that one style between three roles.
+    // Today the parser splits that one style between roles (cue and
+    // action; before furniture had to recur in place, page furniture too).
     assert!(
-        sheet.styles[cue].roles.len() >= 3,
+        sheet.styles[cue].roles.len() >= 2,
         "{:?}",
         sheet.styles[cue].roles
     );
