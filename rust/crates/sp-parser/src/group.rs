@@ -22,12 +22,13 @@ fn same_fmt(a: Option<&Fmt>, b: Option<&Fmt>) -> bool {
 pub fn group_blocks(lines: &[RawLine]) -> Vec<TextBlock> {
     let mut blocks = Vec::new();
     let mut current: Vec<RawLine> = Vec::new();
+    let gap = blank_line_gap(lines);
 
     for (i, line) in lines.iter().enumerate() {
         let prev = if i > 0 { Some(&lines[i - 1]) } else { None };
 
         // Check if this line should start a new block
-        if !current.is_empty() && should_break(line, prev, &current) {
+        if !current.is_empty() && should_break(line, prev, &current, gap) {
             blocks.push(build_block(std::mem::take(&mut current)));
         }
 
@@ -42,13 +43,62 @@ pub fn group_blocks(lines: &[RawLine]) -> Vec<TextBlock> {
     blocks
 }
 
-fn should_break(line: &RawLine, prev: Option<&RawLine>, current: &[RawLine]) -> bool {
+/// The gap past which two lines have a blank line between them: the fixed
+/// 20pt the parser was tuned on, except where the script's own spacing
+/// makes a blank line 20pt or less (single spaced at 10pt), which that rule
+/// cannot see. There it is one and a half of the script's line pitches.
+/// Only ever lowered: a script the old rule reads keeps the old rule.
+fn blank_line_gap(lines: &[RawLine]) -> f64 {
+    match line_pitch(lines) {
+        Some(pitch) if 2.0 * pitch <= OLD_BLANK_GAP => 1.5 * pitch,
+        _ => OLD_BLANK_GAP,
+    }
+}
+
+/// The fixed blank-line gap, in points.
+const OLD_BLANK_GAP: f64 = 20.0;
+/// Fewer same-page steps than this and the pitch is not measured.
+const MIN_PITCH_STEPS: usize = 20;
+
+/// The script's line pitch: the commonest step between consecutive lines
+/// on a page, to the tenth of a point. Most lines sit inside paragraphs, so
+/// the commonest step is the one inside them.
+fn line_pitch(lines: &[RawLine]) -> Option<f64> {
+    let mut counts: Vec<(i64, usize)> = Vec::new();
+    let mut steps = 0;
+    for w in lines.windows(2) {
+        if w[0].page_num != w[1].page_num || w[0].placed || w[1].placed {
+            continue;
+        }
+        let step = (w[0].y - w[1].y).abs();
+        if !(4.0..=40.0).contains(&step) {
+            continue;
+        }
+        steps += 1;
+        #[allow(clippy::cast_possible_truncation)]
+        let k = (step * 10.0).round() as i64;
+        match counts.iter_mut().find(|(x, _)| *x == k) {
+            Some((_, n)) => *n += 1,
+            None => counts.push((k, 1)),
+        }
+    }
+    if steps < MIN_PITCH_STEPS {
+        return None;
+    }
+    #[allow(clippy::cast_precision_loss)]
+    counts
+        .into_iter()
+        .max_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(&a.0)))
+        .map(|(k, _)| k as f64 / 10.0)
+}
+
+fn should_break(line: &RawLine, prev: Option<&RawLine>, current: &[RawLine], gap: f64) -> bool {
     let Some(prev) = prev else {
         return false;
     };
 
     // Empty line detection: large Y gap between lines on same page
-    if line.page_num == prev.page_num && (prev.y - line.y).abs() > 20.0 {
+    if line.page_num == prev.page_num && (prev.y - line.y).abs() > gap {
         return true;
     }
 

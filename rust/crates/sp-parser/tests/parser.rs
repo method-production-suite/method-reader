@@ -971,6 +971,45 @@ mod group_blocks {
         assert_eq!(blocks.len(), 2);
     }
 
+    /// A page of action paragraphs, two lines each, `pitch` apart, `gap`
+    /// between one paragraph's last line and the next one's first.
+    fn spaced(pitch: f64, gap: f64) -> Vec<RawLine> {
+        let mut lines = Vec::new();
+        let mut y = 720.0;
+        for n in 0..12 {
+            lines.push(make_line(&format!("Paragraph {n} starts here."), 10.0, y, 1));
+            lines.push(make_line("And runs on to a second line.", 10.0, y - pitch, 1));
+            y -= pitch + gap;
+        }
+        lines
+    }
+
+    #[test]
+    fn a_blank_line_at_ten_point_spacing_still_breaks() {
+        // Single spaced at 10pt, a blank line is 20pt: not past the fixed
+        // 20pt the old rule wants, so every paragraph ran into the next.
+        // The script's own spacing says what a blank line is.
+        assert_eq!(group_blocks(&spaced(10.0, 20.0)).len(), 12);
+    }
+
+    #[test]
+    fn at_twelve_point_spacing_the_old_rule_stands() {
+        // A blank line is 24pt, which the old rule already sees; a gap the
+        // old rule did not break on (19pt) still does not break.
+        assert_eq!(group_blocks(&spaced(12.0, 24.0)).len(), 12);
+        assert_eq!(group_blocks(&spaced(12.0, 19.0)).len(), 1);
+    }
+
+    #[test]
+    fn too_few_lines_to_measure_keep_the_old_rule() {
+        let lines = vec![
+            make_line("One.", 10.0, 700.0, 1),
+            make_line("Two.", 10.0, 690.0, 1),
+            make_line("Three.", 10.0, 674.0, 1),
+        ];
+        assert_eq!(group_blocks(&lines).len(), 1);
+    }
+
     #[test]
     fn page_break_starts_new_block() {
         let lines = vec![
