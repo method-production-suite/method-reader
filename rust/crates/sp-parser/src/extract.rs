@@ -1154,6 +1154,31 @@ struct ClusterSplit<'a> {
 /// the geometry looks like side-by-side text. Reliable only on short lines
 /// (cue pairs) — long body lines close the gap, see the boundary pass.
 fn cluster_split<'a>(items: &[&'a TextItem], page_width: f64) -> Option<ClusterSplit<'a>> {
+    split_at_widest_gap(items, page_width, page_width * 0.12)
+}
+
+/// Inside a dual region the columns are already known to exist, so a much
+/// narrower gap is enough to find the edge between them: two characters at
+/// 12pt. Scripts set their columns as close as that (the right speech a few
+/// characters after the left one ends), and the 12% gap that anchors a cue
+/// row never shows on their body lines. The right part must still start no
+/// further right than its own cue, as a column's text always does.
+fn column_split<'a>(
+    items: &[&'a TextItem],
+    page_width: f64,
+    right_cue_x: f64,
+) -> Option<ClusterSplit<'a>> {
+    split_at_widest_gap(items, page_width, page_width * COLUMN_GAP)
+        .filter(|s| s.right_items[0].t(4) <= right_cue_x)
+}
+
+const COLUMN_GAP: f64 = 0.025;
+
+fn split_at_widest_gap<'a>(
+    items: &[&'a TextItem],
+    page_width: f64,
+    min_gap: f64,
+) -> Option<ClusterSplit<'a>> {
     // Drop whitespace-only items before measuring. pdf.js synthesizes a space
     // item to BRIDGE a wide horizontal jump, and that filler is exactly as
     // wide as the gap it spans: for a dual cue line it arrives as
@@ -1181,7 +1206,7 @@ fn cluster_split<'a>(items: &[&'a TextItem], page_width: f64) -> Option<ClusterS
         }
     }
     let gap_idx = gap_idx?;
-    if gap_size < page_width * 0.12 {
+    if gap_size < min_gap {
         return None;
     }
     let (left, right) = items.split_at(gap_idx);
@@ -1282,7 +1307,8 @@ fn deinterleave_dual_dialogue(lines: &[LineItems], page_width: f64, page_num: u3
         // the action margin — so the boundary starts at rightCueX minus that
         // cue offset and refines to the right column's actual text edge as
         // soon as a body line splits cleanly on its own gap.
-        let mut boundary = split.right_items[0].t(4) - page_width * 0.13;
+        let right_cue_x = split.right_items[0].t(4);
+        let mut boundary = right_cue_x - page_width * 0.13;
         let mut left_body_min_x: Option<f64> = None;
         // The right column's text edge as body lines have shown it: the
         // leftmost right-column start among the lines that split cleanly on
@@ -1319,7 +1345,9 @@ fn deinterleave_dual_dialogue(lines: &[LineItems], page_width: f64, page_num: u3
             // two simultaneous speeches were concatenated into one sentence. A
             // line that splits cleanly into two columns is by definition not
             // full-width, so the split gets to speak first.
-            if let Some(gap_split) = cluster_split(&items, page_width) {
+            if let Some(gap_split) = cluster_split(&items, page_width)
+                .or_else(|| column_split(&items, page_width, right_cue_x))
+            {
                 let x = gap_split.right_items[0].t(4);
                 boundary = boundary.min(x - 6.0);
                 right_body_min_x = Some(right_body_min_x.map_or(x, |m| m.min(x)));

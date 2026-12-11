@@ -64,9 +64,39 @@ fn norm(s: &str) -> String {
     js::collapse_ws(js::trim(s)).to_lowercase()
 }
 
-/// Recurrence layer (the watermark killer): any candidate whose normalized
-/// text appears on >= max(3, 40% of pages) distinct pages is re-typed to
+/// How far apart (points) two lines may sit and still be printed in the
+/// same place on their pages: half a line at 12pt.
+const SAME_HEIGHT: f64 = 6.0;
+
+/// The text with every run of digits as one `#`: page 9's header and page
+/// 10's are the same line.
+fn digits_as_one(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        if !c.is_ascii_digit() {
+            out.push(c);
+        } else if !out.ends_with('#') {
+            out.push('#');
+        }
+    }
+    out
+}
+
+/// Recurrence layer (the watermark killer): any candidate whose text
+/// appears on >= max(3, 40% of pages) distinct pages is re-typed to
 /// "page-number". Pure and idempotent; never mutates its input.
+///
+/// Where the parser knows where each line sat (every candidate carries its
+/// `y`), the recurrence must be IN ONE PLACE: the same text within
+/// `SAME_HEIGHT` of the same height on that many pages. Furniture is printed
+/// where the page puts it; a character's name recurs wherever the story
+/// does, and counting it anywhere on the page hid every short name a script
+/// sets where the cue bands do not reach (the layout fuzzer's centered cues
+/// lost 30 of 140 that way). Held in place, the text is also read with its
+/// digits as one mark, so a header that carries the page number ("BLUE
+/// REVISION 12.") is one recurring line, not a new line on every page.
+/// Without positions (hand-built elements) the rule is the old one: the
+/// exact text, anywhere.
 ///
 /// Mini-slugs go through the SAME rule as action, and must. Classification
 /// runs first, so a left-flush all-caps watermark ("CONFIDENTIAL")
@@ -84,20 +114,39 @@ pub fn suppress_boilerplate(
     page_count: u32,
 ) -> Vec<ScreenplayElement> {
     let threshold = RECUR_MIN_PAGES.max((f64::from(page_count) * RECUR_PAGE_FRACTION).ceil());
-    let mut pages_by_text: HashMap<String, HashSet<u32>> = HashMap::new();
-
+    let placed = elements
+        .iter()
+        .filter(|e| is_candidate(e))
+        .all(|e| e.y.is_some());
+    let key = |e: &ScreenplayElement| {
+        if placed {
+            digits_as_one(&norm(&e.text))
+        } else {
+            norm(&e.text)
+        }
+    };
+    // Every candidate's page and height, by its text.
+    let mut seen: HashMap<String, Vec<(u32, f64)>> = HashMap::new();
     for e in elements {
         if !is_candidate(e) {
             continue;
         }
-        pages_by_text
-            .entry(norm(&e.text))
+        seen.entry(key(e))
             .or_default()
-            .insert(e.page_num);
+            .push((e.page_num, e.y.unwrap_or(0.0)));
     }
     #[allow(clippy::cast_precision_loss)]
     let recurs = |e: &ScreenplayElement| {
-        pages_by_text.get(&norm(&e.text)).map_or(0, HashSet::len) as f64 >= threshold
+        let Some(at) = seen.get(&key(e)) else {
+            return false;
+        };
+        let here = e.y.unwrap_or(0.0);
+        let pages: HashSet<u32> = at
+            .iter()
+            .filter(|(_, y)| !placed || (y - here).abs() <= SAME_HEIGHT)
+            .map(|(p, _)| *p)
+            .collect();
+        pages.len() as f64 >= threshold
     };
 
     elements
