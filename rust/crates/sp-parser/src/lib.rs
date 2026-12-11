@@ -21,6 +21,7 @@
 //! | [`rescue`] | rescue.ts: cues the roster vouches for |
 //! | [`boilerplate`] | boilerplate.ts: page furniture |
 //! | [`title_page`] | title-page.ts |
+//! | [`style_sheet`] | new: the script's own style sheet and page frame, learned and reported (`--explain`), never acted on yet |
 //! | [`first_page`] | first-page.ts: the window's first-page preview |
 //! | [`js`] | the JavaScript string and number semantics the TypeScript relied on |
 //!
@@ -41,6 +42,7 @@ pub mod js;
 pub mod layout;
 pub mod png;
 pub mod rescue;
+pub mod style_sheet;
 pub mod title_page;
 
 use sp_model::{
@@ -70,6 +72,25 @@ use crate::title_page::detect_title_pages;
 /// itself. What it CANNOT normalize is `lines`, which must arrive in
 /// document order, as `extract_document` returns them.
 pub fn parse_lines(lines: &[RawLine], images: &[RawImage]) -> ParsedScreenplay {
+    parse_with_paragraphs(lines, images).0
+}
+
+/// What [`style_sheet::learn`] reads: the paragraphs [`parse_lines`] grouped
+/// and the role each one came out with, before a speech split by a page is
+/// joined (the last point where paragraph `i` is still element `i`).
+pub struct Paragraphs {
+    pub blocks: Vec<sp_model::TextBlock>,
+    pub roles: Vec<ElementType>,
+    pub title_page: Vec<bool>,
+}
+
+/// The parse and the paragraphs it read, for `--explain`. The parse is the
+/// one [`parse_lines`] returns, byte for byte: this only keeps what that
+/// throws away.
+pub fn parse_with_paragraphs(
+    lines: &[RawLine],
+    images: &[RawImage],
+) -> (ParsedScreenplay, Paragraphs) {
     // Element IDs are scoped to this call — not a process-wide counter — so
     // concurrent calls never interleave or reset each other's ID sequence.
     let mut element_counter = 0u64;
@@ -142,6 +163,11 @@ pub fn parse_lines(lines: &[RawLine], images: &[RawImage]) -> ParsedScreenplay {
     // cue is no longer action and cannot be marked centered; before
     // merge_split_speeches, the first pass that breaks blocks[i] pairing.
     align::stamp_alignment(&mut suppressed, &blocks);
+    let paragraphs = Paragraphs {
+        roles: suppressed.iter().map(|e| e.kind).collect(),
+        title_page: suppressed.iter().map(|e| e.is_title_page).collect(),
+        blocks,
+    };
 
     // Step 5.7: a speech split by a page boundary is ONE speech.
     //
@@ -186,12 +212,13 @@ pub fn parse_lines(lines: &[RawLine], images: &[RawImage]) -> ParsedScreenplay {
         .unwrap_or(1)
         .max(1);
 
-    ParsedScreenplay {
+    let parsed = ParsedScreenplay {
         elements: with_images,
         characters,
         scenes,
         page_count,
-    }
+    };
+    (parsed, paragraphs)
 }
 
 /// Join the halves of a speech that a page boundary split in two.

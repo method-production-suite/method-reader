@@ -32,6 +32,7 @@ pub mod rehearse;
 pub mod release_hook;
 pub mod release_notes;
 pub mod scratch;
+pub mod style_sheet;
 
 /// One `cargo xtask` command: its name, a line of help, its entry, and what
 /// `--help` prints.
@@ -95,6 +96,12 @@ pub const COMMANDS: &[Command] = &[
         help: "score the parser on one invented script printed under many style sheets",
         main: layout_fuzz::main,
         usage: Usage::Text(layout_fuzz::USAGE),
+    },
+    Command {
+        name: "style-sheet",
+        help: "the style sheet the parser learns, scored on the fuzzer's sheets or the real scripts",
+        main: style_sheet::main,
+        usage: Usage::Text(style_sheet::USAGE),
     },
     Command {
         name: "make-fixture",

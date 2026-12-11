@@ -78,6 +78,7 @@ window's device requests and route reports. The options most people want:
 | `--json` | machine-readable result (the contract between the window and the engine) |
 | `--progress` | NDJSON progress on **stderr** while converting: `{"progress":{"stage":...,"percent":N}}` ticks, plus one `{"progress":{"stage":"page","page":N,"paragraphs":[...]}}` line, sent once, for the first page that is not a title page, as plain paragraphs |
 | `--debug` | dump classified elements as JSON |
+| `--explain` | print the style sheet and page frame the parser learns from the PDF (or one JSON object with `--json`), and stop. Report only: it changes no conversion (docs/superpowers/specs/2026-12-10-learned-style-sheet-design.md, increment 1) |
 
 ### Pictures (beta)
 

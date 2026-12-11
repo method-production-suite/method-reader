@@ -389,6 +389,25 @@ pub fn convert_pdf(bytes: Vec<u8>, opts: ConvertOptions) -> Result<ConvertResult
     Ok(result)
 }
 
+/// `method-reader --explain`: the style sheet and page frame the parser
+/// learns from a PDF's own page (sp-parser's `style_sheet`), read the way
+/// [`convert_pdf`] reads it. Reports only: nothing here changes a
+/// conversion, and no guard refuses the script, so a PDF the conversion
+/// turns down can still be looked at.
+pub fn explain_pdf(bytes: Vec<u8>) -> Result<sp_parser::style_sheet::StyleSheet, ConvertError> {
+    let doc = std::panic::catch_unwind(|| sp_pdf::Document::load(bytes))
+        .map_err(|_| ConvertError::InvalidPdf)?
+        .map_err(|e| match e {
+            sp_pdf::LoadError::Encrypted => ConvertError::Password,
+            sp_pdf::LoadError::Invalid => ConvertError::InvalidPdf,
+        })?;
+    let mut reader = doc.reader();
+    let facts = sp_pdf::read_pages(&doc, &mut reader);
+    let pending = extract_text(&facts, None, None);
+    let (_, paragraphs) = sp_parser::parse_with_paragraphs(&pending.text.lines, &[]);
+    Ok(sp_parser::style_sheet::learn(&paragraphs))
+}
+
 /// Said of a book whose PDF went past one of sp-pdf's limits. The limits are
 /// far above any real script's needs, but a PDF past one still makes a book,
 /// and nothing in it would say that some of it is wrong.

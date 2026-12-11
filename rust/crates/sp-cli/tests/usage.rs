@@ -130,6 +130,14 @@ const CHANGED_ON_PURPOSE: &[(&str, &str, &str)] = &[
         // mcp"): the TypeScript had none of them to list. The TypeScript's
         // line said screepub; renamed() moves it first.
     ),
+    (
+        "USAGE",
+        "\n  -h, --help             show this help\n",
+        "\n  --explain              print the style sheet and page frame the parser learns\n                         from a PDF's own page, and stop (writes nothing)\n  -h, --help             show this help\n",
+        // Rust's alone: the learned style sheet, reported
+        // (docs/superpowers/specs/2026-12-10-learned-style-sheet-design.md,
+        // increment 1).
+    ),
 ];
 
 /// The TypeScript's text with the product's name as it is now: Screepub
