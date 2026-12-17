@@ -43,7 +43,7 @@ const PINNED: &[(&str, &str, &str)] = &[
     (
         "rust/crates/sp-epub/tests/data/options-golden.json",
         "rust/crates/sp-epub/tests/data/options-golden.ts",
-        "811937b22cd9a8a5e6171e9f2c332909ae177e1c7e343a3401777bc0ca49e033",
+        "42128f3069b9d71d8146cb79e54a9cdf85ae1dc5b4543d08d512ca0906f6640f",
     ),
     (
         "rust/crates/sp-mobi/tests/data/mobi-sources.json",

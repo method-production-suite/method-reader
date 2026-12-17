@@ -1656,3 +1656,27 @@ names the check it affects.
   Library tab showed the conversion's refusal instead of the scripts.
   `sp-cli/tests/cli_devices.rs` holds both sides: a file still beats the
   verb, a folder no longer does. No parity row moved.
+- **No page loses its number (2026-12-17, branch epub/every-page-number): a
+  deliberate EPUB output change.** The 2026-10-29 rule above (page numbers
+  ride on description only) stands, but a newer number no longer replaces a
+  waiting one. Waiting numbers land together on the next
+  `<p class="action">`: one visible number covering them ("9–13.") and an
+  anchor and page-list entry for each page. The page a script opens on is
+  numbered too, from `opening_page` (registry #13a). A sides book is told
+  its opening page, since its first marker may belong to a later scene.
+  Every .fountain, FDX, MOBI and stage answer before the book is unchanged.
+  What was re-frozen, each diffed first, every difference a marker added or
+  widened, its page-list entry, or a size, digest or AZW3 record that
+  follows from them:
+  - rust/oracle/{field-station,images,screenplay,torture}: book.epub
+    (body001.xhtml and nav.xhtml; every other entry's bytes kept),
+    book.preview.html, book.azw3 and their meta.json lines. Each book gains
+    page 1; torture also regains pages 9 to 13 and 15, shown as "9–14." and
+    "15–16.". jpx has no markers and did not move.
+  - sp-epub/tests/data/options-golden.json: under each of its 20 option
+    sets, body001.xhtml, nav.xhtml and the preview of the same four (240
+    values), and its pin in xtask/tests/generated_files.rs.
+  - 88 parity runs (21 field-station, 21 images, 25 screenplay, 21
+    torture), the same 25 rows the 2026-10-29 entry lists, accepted with
+    `cargo xtask parity --accept`. The `--preview-inline` text differs only
+    by the markers.

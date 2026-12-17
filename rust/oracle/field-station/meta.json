@@ -13,12 +13,12 @@
   },
   "files": {
     "book.azw3": {
-      "bytes": 29457,
-      "sha256": "1b58fa80a18dbff435bef4785db7b41b920a546d6d21b9bf475225e4d7cbea68"
+      "bytes": 29533,
+      "sha256": "3c6e5d0003b227d85848c0f832517b2c35c78ae12990df48eb7c3477ad856f3e"
     },
     "book.epub": {
-      "bytes": 11647,
-      "sha256": "6678803fa506534eea76b510beb409e33c8c1690e7fc204217600a61faf49bba"
+      "bytes": 11661,
+      "sha256": "29b99252eda63ae99f736e6f61dd8214368728a1aec68cd778096484d337d879"
     },
     "book.fdx": {
       "bytes": 33759,
@@ -29,8 +29,8 @@
       "sha256": "b3fb6349441f2fa53a07426ebbc3add24c640292412232239e7ab95f85acd028"
     },
     "book.preview.html": {
-      "bytes": 33362,
-      "sha256": "11f297e917469e0a4c28b510fe929d6ab2b976e027c961e31f460ba239c64cfa"
+      "bytes": 33459,
+      "sha256": "a3c3cc915bebcd9396e6bafe09a2da4f4c15019ca87c28844389e484e21affe6"
     },
     "convert.json": {
       "bytes": 549,
