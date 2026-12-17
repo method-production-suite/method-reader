@@ -487,7 +487,7 @@ const HEART: &str = "[[img: emoji-001.png inline]]";
 
 #[test]
 fn inline_pictures_are_found_with_their_ranges_and_a_writers_note_is_not_one() {
-    let text = format!("Tap, {HEART} like. [[remember this]] [[img: p004-01.png w=40]] Tap.");
+    let text = format!("Ring, {HEART} again. [[remember this]] [[img: p004-01.png w=40]] Ring.");
     let found = inline_images(&text);
     assert_eq!(found.len(), 1);
     assert_eq!(&text[found[0].0.clone()], HEART);
@@ -515,7 +515,7 @@ fn take_holds_the_pictures_it_can_show_and_leaves_the_rest() {
 #[test]
 fn a_scripts_pictures_include_the_ones_inside_its_lines() {
     let script = format!(
-        "INT. PIER - DAY\n\nTap, {HEART} like.\n\n[[img: p001-01.png w=50]]\n\n@WREN\nHi {HEART}\n"
+        "INT. PIER - DAY\n\nRing, {HEART} again.\n\n[[img: p001-01.png w=50]]\n\n@WREN\nHi {HEART}\n"
     );
     assert_eq!(
         image_note_files(&script).unwrap(),
@@ -525,9 +525,9 @@ fn a_scripts_pictures_include_the_ones_inside_its_lines() {
 
 #[test]
 fn the_saved_script_loses_its_inline_pictures_and_keeps_its_words() {
-    let script = format!("INT. PIER - DAY\n\nTap, {HEART} like. Heart {HEART}. Done.\n");
+    let script = format!("INT. PIER - DAY\n\nRing, {HEART} again. Heart {HEART}. Done.\n");
     assert_eq!(
         strip_screepub_notes(&script),
-        "INT. PIER - DAY\n\nTap, like. Heart. Done.\n"
+        "INT. PIER - DAY\n\nRing, again. Heart. Done.\n"
     );
 }

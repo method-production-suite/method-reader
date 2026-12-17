@@ -14,8 +14,8 @@ use sp_parser::cue::is_cue_text;
 // classify.ts carried forty lines of accumulated rules; `isCueShaped` in
 // extract.ts, used only by dual-dialogue detection, carried three; and
 // rescueCues reasons from the roster instead. The first two disagreeing is
-// not hypothetical — it shipped. A script whose lead is named "Q" rendered
-// every ordinary Q cue correctly, because the classifier accepts a
+// not hypothetical — it shipped. A script whose lead has a one-letter name
+// rendered every ordinary cue of theirs correctly, because the classifier accepts a
 // one-letter name, while the dual detector rejected it and collapsed a
 // whole scene into interleaved action.
 //
@@ -36,20 +36,20 @@ mod is_cue_text_the_single_definition {
 
     const CUES: &[&str] = &[
         "JACK",
-        "Q", // the one that cost us a scene
-        "MR. WILTON",
-        "ELDERLY MAN #3",
+        "Z", // the one that cost us a scene
+        "MR. HALLORAN",
+        "DECKHAND #3",
         "JACK (CONT'D)",
-        "ALANI",
+        "WREN",
         "J.J.",
         "ANNA B.",
-        "KATE EX WIFE",
+        "JUNE EX WIFE",
     ];
 
     const NOT_CUES: &[&str] = &[
         "STOP.", // a shout in the dialogue band, registry 9e
-        "What are you saying?",
-        "He gazes around, rubs the fabric between his fingers.",
+        "Where did it wash up?",
+        "She folds the chart, weighs it down with a mug.",
         "ACME PRODUCTIONS LLC",
         "Hey!",
         "",
@@ -65,20 +65,20 @@ mod is_cue_text_the_single_definition {
     }
 
     cue_case!(accepts_jack, "JACK", true);
-    cue_case!(accepts_q, "Q", true);
-    cue_case!(accepts_mr_wilton, "MR. WILTON", true);
-    cue_case!(accepts_elderly_man_3, "ELDERLY MAN #3", true);
+    cue_case!(accepts_one_letter, "Z", true);
+    cue_case!(accepts_mr_halloran, "MR. HALLORAN", true);
+    cue_case!(accepts_deckhand_3, "DECKHAND #3", true);
     cue_case!(accepts_jack_cont_d, "JACK (CONT'D)", true);
-    cue_case!(accepts_alani, "ALANI", true);
+    cue_case!(accepts_wren, "WREN", true);
     cue_case!(accepts_j_j, "J.J.", true);
     cue_case!(accepts_anna_b, "ANNA B.", true);
-    cue_case!(accepts_kate_ex_wife, "KATE EX WIFE", true);
+    cue_case!(accepts_june_ex_wife, "JUNE EX WIFE", true);
 
     cue_case!(rejects_stop, "STOP.", false);
-    cue_case!(rejects_what_are_you_saying, "What are you saying?", false);
+    cue_case!(rejects_where_did_it_wash_up, "Where did it wash up?", false);
     cue_case!(
-        rejects_he_gazes_around_rubs_the_fabric_between_his_fingers,
-        "He gazes around, rubs the fabric between his fingers.",
+        rejects_she_folds_the_chart_weighs_it_down_with_a_mug,
+        "She folds the chart, weighs it down with a mug.",
         false
     );
     cue_case!(rejects_acme_productions_llc, "ACME PRODUCTIONS LLC", false);

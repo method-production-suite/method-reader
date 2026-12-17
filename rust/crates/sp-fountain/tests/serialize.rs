@@ -855,12 +855,12 @@ fn cue_internal_whitespace_is_normalized() {
     let out = fountain(&screenplay(vec![
         said(
             Character,
-            "MIDDLE SEAT  PASSENGER  (V.O.)",
-            "MIDDLE SEAT PASSENGER",
+            "TOP DECK  PASSENGER  (V.O.)",
+            "TOP DECK PASSENGER",
         ),
-        said(Dialogue, "Hm.", "MIDDLE SEAT PASSENGER"),
+        said(Dialogue, "Hm.", "TOP DECK PASSENGER"),
     ]));
-    assert_eq!(out, "@MIDDLE SEAT PASSENGER (V.O.)\nHm.\n");
+    assert_eq!(out, "@TOP DECK PASSENGER (V.O.)\nHm.\n");
 }
 
 // ── inline emphasis pass-through ─────────────────────────

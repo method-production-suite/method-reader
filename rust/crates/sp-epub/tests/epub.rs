@@ -1602,14 +1602,14 @@ mod font_shifts {
     #[test]
     fn an_inline_picture_sits_in_its_line_one_line_high() {
         let body = body_of(
-            "INT. A - DAY\n\nTap, [[img: emoji-001.png inline]] *like.*\n",
+            "INT. A - DAY\n\nRing, [[img: emoji-001.png inline]] *again.*\n",
             &DEFAULT_FORMAT_OPTIONS,
             &["emoji-001.png"],
         );
         let out = &body.files[0].xhtml;
         assert!(
             out.contains(
-                "<p class=\"action\">Tap, <img class=\"inline\" src=\"../images/emoji-001.png\" alt=\"\"/> <em>like.</em></p>"
+                "<p class=\"action\">Ring, <img class=\"inline\" src=\"../images/emoji-001.png\" alt=\"\"/> <em>again.</em></p>"
             ),
             "{out}"
         );
