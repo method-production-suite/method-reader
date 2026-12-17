@@ -64,6 +64,14 @@ pub static CHARACTER_EXTENSIONS: LazyLock<Regex> = LazyLock::new(|| js::re(r"(\s
 static ABBREV_CHAIN: LazyLock<Regex> = LazyLock::new(|| js::re(r"^(?:[A-Z0-9]{1,4}\.)+$"));
 static INITIALS_ONLY: LazyLock<Regex> = LazyLock::new(|| js::re(r"^(?:[A-Z0-9]\.)+$"));
 
+/// A name billed by a quoted nickname and a noun: `"SALT" FISHERMAN`. Group 1
+/// is the nickname, group 2 the rest, which must open with a letter outside
+/// the quotes: a line that is all quotation is a sign, a title or a shout.
+/// Any quote mark opens or closes it, since writers mix straight and curly
+/// and a word processor can turn the opening one the wrong way.
+static QUOTED_NICKNAME: LazyLock<Regex> =
+    LazyLock::new(|| js::re(r#"^["“”'‘’]([A-Z0-9][A-Z0-9\s'’&#.-]*)["“”'‘’]\s+([A-Z].*)$"#));
+
 /// `text.replace(CHARACTER_EXTENSIONS, '')`: the cue with every trailing
 /// parenthetical dropped. The pattern is anchored at the end, so the one
 /// match JavaScript's global replace finds is the only one there is.
@@ -85,6 +93,10 @@ pub fn is_cue_text(text: &str) -> bool {
     if PUNCTUATION_EXCLUDE.is_match(t) {
         return false;
     }
+    // The quote marks around a nickname say nothing about the rest, so every
+    // rule below judges the name without them.
+    let unquoted = QUOTED_NICKNAME.replace(t, "$1 $2");
+    let t: &str = &unquoted;
 
     // A cue wearing an extension is judged on the name alone: "JACK (CONT'D)"
     // is a cue even though the parenthetical is mixed case.

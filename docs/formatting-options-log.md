@@ -953,7 +953,15 @@ and the suite will say so if you forget.
   its body to match. Verified: character-element counts across all five
   generator fixtures are byte-identical (none contains a dotted cue),
   so the corpus is untouched; the new shapes are pinned by unit tests.
-- **Code:** `rust/crates/sp-parser/src/classify.rs` (`DIALOGUE_EXTENSIONS`).
+- **2026-12-17: a name that opens with a quoted nickname is a cue.** A cue
+  like `"SALT" FISHERMAN` was refused for its quote mark, so the name and
+  its speech both read as description. The marks, straight or curly, are
+  now set aside and every other rule judges the name without them. A name
+  must follow outside the quotes: a line that is all quotation
+  (`"CLOSED UNTIL SPRING"`) is a sign, a title or a shout and is still
+  refused.
+- **Code:** `rust/crates/sp-parser/src/cue.rs` (`DIALOGUE_EXTENSIONS`,
+  `QUOTED_NICKNAME`).
 
 ### 9f. Cue rescue from the character roster
 - **What:** classification is geometric, but the text guards in
