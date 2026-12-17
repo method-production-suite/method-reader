@@ -243,6 +243,20 @@ impl Art<'_> {
     }
 }
 
+/// Page labels as a person writes them: pages that follow on as a range, the
+/// rest apart ("2–3, 47"). A book of one character's scenes skips pages.
+fn page_runs(labels: &[String]) -> String {
+    let follows = |a: &str, b: &str| matches!((a.parse::<u32>(), b.parse::<u32>()), (Ok(a), Ok(b)) if a.checked_add(1) == Some(b));
+    labels
+        .chunk_by(|a, b| follows(a, b))
+        .map(|run| match run {
+            [first, .., last] => format!("{first}\u{2013}{last}"),
+            _ => run.concat(),
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 /// The waiting page numbers as markup: one visible number, and one page
 /// anchor for each page. Pages of speech alone have no description to carry
 /// their own number, so theirs shows as part of the next one ("9–13.") and
@@ -259,10 +273,7 @@ fn page_markers(labels: &[String]) -> String {
         )
     };
     let mut html: String = passed.iter().map(|l| anchor(l, ">")).collect();
-    let shown = match passed.first() {
-        Some(first) => format!("{}\u{2013}{}", escape_xml(first), escape_xml(last)),
-        None => escape_xml(last),
-    };
+    let shown = escape_xml(&page_runs(labels));
     html.push_str(&anchor(last, &format!(" class=\"page-marker\">{shown}.")));
     html
 }

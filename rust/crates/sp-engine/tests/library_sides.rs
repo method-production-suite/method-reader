@@ -181,6 +181,23 @@ fn a_kept_scene_gets_the_page_marker_a_dropped_scene_held() {
     assert_eq!(wren.tokens[harbour - 1].text_or_empty(), "pg 3");
 }
 
+/// The .fountain leaves the page it opens on unmarked, and a book reads it
+/// from the first marker. Here that marker belongs to a later scene, so a
+/// scene on page 1 would be numbered 2.
+#[test]
+fn a_kept_scene_on_the_opening_page_says_which_page_that_is() {
+    let tokens = tokenize(
+        "INT. SHED - DAY\n\nWREN\nMorning.\n\nINT. PIER - DAY\n\n= pg 2\n\nTOM\nNo.\n\n\
+         = pg 3\n\nTOM\nStill no.\n\nINT. SHED - NIGHT\n\nWREN\nNight.\n",
+    )
+    .unwrap();
+    assert_eq!(markers(&sides_of(&tokens, "WREN").tokens), ["pg 1", "pg 3"]);
+    assert_eq!(
+        markers(&sides_of(&tokens, "TOM").tokens),
+        ["pg 1", "pg 2", "pg 3"]
+    );
+}
+
 #[test]
 fn what_comes_before_the_first_heading_is_kept_by_the_same_test() {
     let script = "WREN\nEvery night.\n\nINT. A - DAY\n\nOTTO\nHello.\n";

@@ -629,6 +629,20 @@ mod page_markers_in_xhtml {
     }
 
     #[test]
+    fn pages_that_do_not_follow_on_are_not_shown_as_a_range() {
+        // One character's scenes skip pages the book does not hold.
+        let body = default_body(
+            "= pg 2\n\nINT. A - DAY\n\n@LOU\nOne.\n\n= pg 3\n\n@LOU\nTwo.\n\n= pg 47\n\nINT. B - DAY\n\nThey sit.\n",
+        );
+        let xhtml = &body.files.last().unwrap().xhtml;
+        assert!(
+            xhtml.contains(">2\u{2013}3, 47.</span>They sit."),
+            "{xhtml}"
+        );
+        assert_eq!(labels(&body), ["2", "3", "47"]);
+    }
+
+    #[test]
     fn the_page_a_script_opens_on_is_numbered_too() {
         // The .fountain marks every page but the one it opens on.
         let body = default_body("INT. A - DAY\n\nAction.\n\n= pg 2\n\nMore.\n");

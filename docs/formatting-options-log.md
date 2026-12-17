@@ -1163,13 +1163,23 @@ and the suite will say so if you forget.
   **In the EPUB, only description carries it (2026-10-29):** the marker
   rides only on the next description paragraph (`<p class="action">`). It
   passes headings, speeches, transitions and centred lines and waits for
-  the next description. A newer page number replaces a waiting one; the
-  waiting one is dropped, neither shown nor listed in the page-list. Why:
+  the next description. Why:
   in the owner's KFX device tests on a Kindle, any marker in or beside a
   speech, on its cue, under it, or on a line of its own before it,
   stranded cues at a page's foot apart from their lines. A book whose
   markers sat only on description stranded none and kept "Go to page".
   MOBI is unchanged: its marker still rides the next block.
+  **No page loses its number (2026-12-17):** a newer number used to replace
+  a waiting one, so a page with no description of its own (a page of
+  speech alone) had no number and no page-list entry. Waiting numbers now
+  land together on the next description paragraph: one visible number
+  covering them all ("9–13.", or "2–3, 47." where pages do not follow on,
+  as in a sides book), and one pagination anchor and page-list entry for
+  each page. The anchors hold no text. The page a script opens on, which
+  the `.fountain` leaves unmarked, is numbered too, read from the first
+  marker (`opening_page`). Pages after the last description paragraph of a
+  script still have nowhere safe to sit and are dropped; no real script
+  here ends that way. Not yet looked at on a Kindle.
 - **Dimming, not gray (2026-07-30):** the marker now recedes via
   `opacity: 0.6` instead of a hardcoded gray. A fixed gray was picked
   against a white page and fought every themed background; opacity is
