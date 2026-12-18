@@ -81,7 +81,7 @@ sp-engine.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 arboard = { version = "3.6", default-features = false }
-muda = "0.21"
+muda = "0.22"
 # Opens a dialog after winit's event handler has returned (host.rs).
 dispatch2 = "0.3"
 
