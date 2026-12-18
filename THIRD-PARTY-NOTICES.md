@@ -718,7 +718,7 @@ at revision 45496d9288b063719ebeae4e0761273f7881b3d7 (the `rev =
 
 | Crate | Version | Licence as declared | Ships in | Platforms | Copyright |
 | --- | --- | --- | --- | --- | --- |
-| ab_glyph | 0.2.32 | Apache-2.0 | app | Linux | copyright its authors, see the crate (authors: Alex Butler) |
+| ab_glyph | 0.2.33 | Apache-2.0 | app | Linux | copyright its authors, see the crate (authors: Alex Butler) |
 | ab_glyph_rasterizer | 0.1.10 | Apache-2.0 | app | Linux | copyright its authors, see the crate (authors: Alex Butler) |
 | accesskit_winit | 0.34.1 | Apache-2.0 | app | all | copyright its authors, see the crate (authors: The AccessKit contributors) |
 | codespan-reporting | 0.13.1 | Apache-2.0 | app | all | copyright its authors, see the crate (authors: Brendan Zabarauskas) |
