@@ -583,8 +583,8 @@ at revision 45496d9288b063719ebeae4e0761273f7881b3d7 (the `rev =
 | scopeguard | 1.2.0 | MIT OR Apache-2.0 | CLI and app | all | Copyright (c) 2016-2019 Ulrik Sverdrup "bluss" and scopeguard developers |
 | sctk-adwaita | 0.10.1 | MIT | app | Linux | Copyright (c) 2022 Bartłomiej Maryńczak |
 | semver | 1.0.28 | MIT OR Apache-2.0 | app | all | copyright its authors, see the crate (authors: David Tolnay) |
-| serde | 1.0.229 | MIT OR Apache-2.0 | CLI and app | all | copyright its authors, see the crate (authors: Erick Tryzelaar, David Tolnay) |
-| serde_core | 1.0.229 | MIT OR Apache-2.0 | CLI and app | all | copyright its authors, see the crate (authors: Erick Tryzelaar, David Tolnay) |
+| serde | 1.0.230 | MIT OR Apache-2.0 | CLI and app | all | copyright its authors, see the crate (authors: Erick Tryzelaar, David Tolnay) |
+| serde_core | 1.0.230 | MIT OR Apache-2.0 | CLI and app | all | copyright its authors, see the crate (authors: Erick Tryzelaar, David Tolnay) |
 | serde_json | 1.0.157 | MIT OR Apache-2.0 | CLI and app | all | copyright its authors, see the crate (its Cargo.toml names no authors) |
 | servo_arc | 0.5.0 | MIT OR Apache-2.0 | app | all | copyright its authors, see the crate (authors: The Servo Project Developers) |
 | sha2 | 0.11.1 | MIT OR Apache-2.0 | CLI and app | all | Copyright (c) 2006-2009 Graydon Hoare; Copyright (c) 2009-2013 Mozilla Foundation; Copyright (c) 2016 Artyom Pavlov; Copyright (c) 2016-2026 The RustCrypto Project Developers |
@@ -728,7 +728,7 @@ at revision 45496d9288b063719ebeae4e0761273f7881b3d7 (the `rev =
 | glutin_wgl_sys | 0.6.1 | Apache-2.0 | app | Windows | copyright its authors, see the crate (authors: Kirill Chibisov) |
 | moxcms | 0.8.1 | BSD-3-Clause OR Apache-2.0 | app | all | Copyright (c) Radzivon Bartoshyk. All rights reserved. |
 | mundy | 0.2.3 | Apache-2.0 | app | all | copyright its authors, see the crate (its Cargo.toml names no authors) |
-| owned_ttf_parser | 0.25.1 | Apache-2.0 | app | Linux | copyright its authors, see the crate (authors: Alex Butler) |
+| owned_ttf_parser | 0.25.3 | Apache-2.0 | app | Linux | copyright its authors, see the crate (authors: Alex Butler) |
 | pxfm | 0.1.30 | BSD-3-Clause OR Apache-2.0 | app | all | Copyright (c) Radzivon Bartoshyk. All rights reserved. |
 | self_cell | 1.3.0 | Apache-2.0 OR GPL-2.0-only | app | all | copyright its authors, see the crate (authors: Lukas Bergdoll) |
 | spirv | 0.4.0+sdk-1.4.341.0 | Apache-2.0 | app | Linux, Windows | copyright its authors, see the crate (authors: Lei Zhang) |
@@ -892,7 +892,7 @@ DEALINGS IN THE SOFTWARE.
 
 ### Apache License 2.0
 
-Quoted from serde 1.0.229's LICENSE-APACHE. None of the crates above that Method Reader uses under Apache-2.0 ships a NOTICE file.
+Quoted from serde 1.0.230's LICENSE-APACHE. None of the crates above that Method Reader uses under Apache-2.0 ships a NOTICE file.
 
 ```text
                               Apache License
