@@ -111,3 +111,101 @@ mod is_cue_text_the_single_definition {
         ));
     }
 }
+
+// A character billed by a quoted nickname and a noun ("SALT" FISHERMAN).
+// The quote mark alone used to refuse the cue, so the name and the speech
+// under it both fell to action. A line that is ALL quotation is a sign, a
+// title or a shout, and stays refused.
+mod a_cue_that_opens_with_a_quoted_nickname {
+    use sp_model::{ElementType, RawLine};
+    use sp_parser::cue::is_cue_text;
+
+    const CUES: &[&str] = &[
+        "\"SALT\" FISHERMAN",
+        "“SALT” FISHERMAN",
+        "'SALT' FISHERMAN",
+        "‘SALT’ FISHERMAN",
+        "”SALT” FISHERMAN", // a word processor's wrong-way opening quote
+        "“OLD SALT” FISHERMAN #2",
+        "“J.J.” MARSH",
+        "“SALT” FISHERMAN (V.O.)",
+        "“SALT” FISHERMAN (CONT’D)",
+    ];
+
+    const NOT_CUES: &[&str] = &[
+        "“CLOSED UNTIL SPRING”",
+        "\"CLOSED UNTIL SPRING\"",
+        "‘CLOSED’",
+        "“CLOSED UNTIL SPRING",
+        "“Salt” says the fisherman",
+        "“SALT” is painted on the hull",
+        "“SALT!” FISHERMAN",
+        "“SALT” FISHERMAN TURNS.",
+        "“SALT” -- FISHERMAN",
+        "“” FISHERMAN",
+        "TIDE TABLE - “HOW TO READ THE SEA”",
+    ];
+
+    #[test]
+    fn reads_as_a_cue_with_straight_and_curly_quotes() {
+        for t in CUES {
+            assert!(is_cue_text(t), "{t:?}");
+        }
+    }
+
+    #[test]
+    fn quoted_lines_that_name_nobody_are_still_refused() {
+        for t in NOT_CUES {
+            assert!(!is_cue_text(t), "{t:?}");
+        }
+    }
+
+    fn line(text: &str, indent: f64, y: f64) -> RawLine {
+        RawLine {
+            text: text.to_owned(),
+            indent,
+            y,
+            page_num: 1,
+            styled: None,
+            dual_right: None,
+            fonts: None,
+            fmt: None,
+            placed: false,
+            edges: None,
+        }
+    }
+
+    #[test]
+    fn its_speech_follows_and_quoted_action_and_dialogue_stay_put() {
+        let lines = [
+            line("INT. BOATHOUSE - DAY", 17.0, 700.0),
+            line("“SALT” is painted on the hull.", 17.0, 676.0),
+            line("“SALT” FISHERMAN", 41.0, 652.0),
+            line("I had only just mended that net.", 29.0, 640.0),
+            line("“CLOSED UNTIL SPRING”", 17.0, 616.0),
+            line("WREN", 41.0, 592.0),
+            line("“CLOSED UNTIL SPRING”", 29.0, 580.0),
+            line("“CLOSED UNTIL SPRING”", 41.0, 556.0),
+        ];
+        let got: Vec<(ElementType, String)> = sp_parser::parse_lines(&lines, &[])
+            .elements
+            .into_iter()
+            .map(|e| (e.kind, e.text))
+            .collect();
+        let kinds: Vec<ElementType> = got.iter().map(|g| g.0).collect();
+        assert_eq!(
+            kinds,
+            [
+                ElementType::Scene,
+                ElementType::Action,
+                ElementType::Character,
+                ElementType::Dialogue,
+                ElementType::Action,
+                ElementType::Character,
+                ElementType::Dialogue,
+                ElementType::Action,
+            ],
+            "{got:?}"
+        );
+    }
+}
