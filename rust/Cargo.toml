@@ -53,7 +53,7 @@ base64 = "0.23"
 # encrypted with an empty password; 0.10.0 opens it again, and
 # sp-release/tests/compat.rs checks its signatures against 0.7.3's both
 # ways. Pure Rust.
-minisign = "=0.11.0"
+minisign = "=0.10.0"
 # Tar archives, written and read in pure Rust; xattr support left off.
 tar = { version = "0.4", default-features = false }
 sp-release = { path = "crates/sp-release" }

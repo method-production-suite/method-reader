@@ -359,7 +359,7 @@ at revision 45496d9288b063719ebeae4e0761273f7881b3d7 (the `rev =
 | bytemuck | 1.25.2 | Zlib OR Apache-2.0 OR MIT | app | all | Copyright (c) 2019 Daniel "Lokathor" Gee. |
 | byteorder | 1.5.0 | Unlicense OR MIT | app | all | Copyright (c) 2015 Andrew Gallant |
 | byteorder-lite | 0.1.0 | Unlicense OR MIT | app | all | Copyright (c) 2015 Andrew Gallant |
-| bytes | 1.12.1 | MIT | CLI and app | all | Copyright (c) 2018 Carl Lerche |
+| bytes | 1.12.2 | MIT | CLI and app | all | Copyright (c) 2018 Carl Lerche |
 | calloop | 0.13.0 | MIT | app | Linux | Copyright (c) 2018 Victor Berger |
 | calloop | 0.14.5 | MIT | app | Linux | Copyright (c) 2018 Victor Berger |
 | calloop-wayland-source | 0.3.0 | MIT | app | Linux | Copyright (c) 2023 Kirill Chibisov |
@@ -490,12 +490,12 @@ at revision 45496d9288b063719ebeae4e0761273f7881b3d7 (the `rev =
 | minisign-verify | 0.2.5 | MIT | app | all | Copyright (c) 2019-2025 Frank Denis; Copyright (c) 2006-2009 Graydon Hoare; Copyright (c) 2009-2013 Mozilla Foundation |
 | miniz_oxide | 0.8.9 | MIT OR Zlib OR Apache-2.0 | app | all | Copyright (c) 2017 Frommi; Copyright (c) 2017-2024 oyvindln; Copyright (c) 2020 Frommi |
 | miniz_oxide | 0.9.1 | MIT OR Zlib OR Apache-2.0 | CLI and app | all | Copyright (c) 2017 Frommi; Copyright (c) 2017-2024 oyvindln; Copyright (c) 2020 Frommi |
-| mtp-rs | 0.38.1 | MIT OR Apache-2.0 | app | macOS | Copyright (c) 2026 David Veszelovszki |
-| muda | 0.21.2 | Apache-2.0 OR MIT | app | macOS | Copyright (c) 2022-2022 Tauri Programme within The Commons Conservancy |
+| mtp-rs | 0.43.1 | MIT OR Apache-2.0 | app | macOS | Copyright (c) 2026 David Veszelovszki |
+| muda | 0.22.2 | Apache-2.0 OR MIT | app | macOS | Copyright (c) 2022-2022 Tauri Programme within The Commons Conservancy |
 | naga | 30.0.1 | MIT OR Apache-2.0 | app | all | Copyright (c) 2025 The gfx-rs developers |
 | naga-types | 30.0.1 | MIT OR Apache-2.0 | app | all | Copyright (c) 2025 The gfx-rs developers |
 | new_debug_unreachable | 1.0.6 | MIT | app | all | Copyright (c) 2015 Jonathan Reem |
-| nix | 0.31.3 | MIT | CLI and app | macOS | Copyright (c) 2015 Carl Lerche + nix-rust Authors |
+| nix | 0.32.0 | MIT | CLI and app | macOS | Copyright (c) 2015 Carl Lerche + nix-rust Authors |
 | nohash-hasher | 0.2.0 | Apache-2.0 OR MIT | app | all | copyright its authors, see the crate (authors: Parity Technologies) |
 | nom | 8.0.0 | MIT | app | Linux | Copyright (c) 2014-2019 Geoffroy Couprie |
 | num-conv | 0.2.2 | MIT OR Apache-2.0 | app | all | Copyright (c) Jacob Pratt |
@@ -525,7 +525,7 @@ at revision 45496d9288b063719ebeae4e0761273f7881b3d7 (the `rev =
 | objc2-metal | 0.3.2 | Zlib OR Apache-2.0 OR MIT | app | macOS | copyright its authors, see the crate (its Cargo.toml names no authors) |
 | objc2-quartz-core | 0.3.2 | Zlib OR Apache-2.0 OR MIT | app | macOS | copyright its authors, see the crate (its Cargo.toml names no authors) |
 | objc2-uniform-type-identifiers | 0.3.2 | Zlib OR Apache-2.0 OR MIT | app | macOS | copyright its authors, see the crate (its Cargo.toml names no authors) |
-| once_cell | 1.21.4 | MIT OR Apache-2.0 | CLI and app | all | copyright its authors, see the crate (authors: Aleksey Kladov) |
+| once_cell | 1.21.4 | MIT OR Apache-2.0 | app | all | copyright its authors, see the crate (authors: Aleksey Kladov) |
 | ordered-float | 5.5.0 | MIT | app | Linux, Windows | Copyright (c) 2015 Jonathan Reem |
 | ordered-stream | 0.2.0 | MIT OR Apache-2.0 | app | Linux | copyright its authors, see the crate (authors: Daniel De Graaf, Zeeshan Ali Khan) |
 | os_pipe | 1.2.3 | MIT | app | Linux | copyright its authors, see the crate (authors: Jack O'Connor) |
@@ -549,7 +549,7 @@ at revision 45496d9288b063719ebeae4e0761273f7881b3d7 (the `rev =
 | png | 0.18.1 | MIT OR Apache-2.0 | app | all | Copyright (c) 2015 nwin |
 | poll-promise | 0.3.0 | MIT OR Apache-2.0 | app | all | Copyright (c) 2019 Embark Studios |
 | polling | 3.11.0 | Apache-2.0 OR MIT | app | Linux | copyright its authors, see the crate (authors: Stjepan Glavina, John Nunley) |
-| pollster | 1.0.1 | Apache-2.0/MIT | app | all | Copyright (c) 2020-2021 Joshua Barretto |
+| pollster | 1.0.3 | MIT OR Apache-2.0 | app | all | Copyright (c) 2020-2021 Joshua Barretto |
 | polycool | 0.4.0 | MIT OR Apache-2.0 | app | all | Copyright (c) 2018 Raph Levien |
 | powerfmt | 0.2.0 | MIT OR Apache-2.0 | app | all | Copyright (c) 2023 Jacob Pratt et al. |
 | precomputed-hash | 0.1.1 | MIT | app | all | Copyright (c) 2017 Emilio Cobos Álvarez |
@@ -566,13 +566,13 @@ at revision 45496d9288b063719ebeae4e0761273f7881b3d7 (the `rev =
 | rayon-core | 1.13.0 | MIT OR Apache-2.0 | app | all | Copyright (c) 2010 The Rust Project Developers |
 | read-fonts | 0.41.0 | MIT OR Apache-2.0 | app | all | Copyright (c) 2019 Fontations Developers |
 | read-fonts | 0.47.0 | MIT OR Apache-2.0 | app | all | Copyright (c) 2019 Fontations Developers |
-| regex | 1.13.1 | MIT OR Apache-2.0 | CLI and app | all | Copyright (c) 2014 The Rust Project Developers |
-| regex-automata | 0.4.18 | MIT OR Apache-2.0 | CLI and app | all | Copyright (c) 2014 The Rust Project Developers |
-| regex-syntax | 0.8.11 | MIT OR Apache-2.0 | CLI and app | all | Copyright (c) 2014 The Rust Project Developers |
+| regex | 1.13.2 | MIT OR Apache-2.0 | CLI and app | all | Copyright (c) 2014 The Rust Project Developers |
+| regex-automata | 0.4.19 | MIT OR Apache-2.0 | CLI and app | all | Copyright (c) 2014 The Rust Project Developers |
+| regex-syntax | 0.8.12 | MIT OR Apache-2.0 | CLI and app | all | Copyright (c) 2014 The Rust Project Developers |
 | renderdoc-sys | 1.1.0 | MIT OR Apache-2.0 | app | Linux, Windows | Copyright (c) 2022 Eyal Kalderon |
 | rfd | 0.18.0 | MIT | app | all | Copyright (c) 2022 Bartłomiej Maryńczak |
 | roxmltree | 0.20.0 | MIT OR Apache-2.0 | app | Linux | Copyright (c) 2018 Yevhenii Reizner |
-| roxmltree | 0.21.2 | MIT OR Apache-2.0 | CLI and app | all | Copyright (c) 2018 Yevhenii Reizner |
+| roxmltree | 0.21.3 | MIT OR Apache-2.0 | CLI and app | all | Copyright (c) 2018 Yevhenii Reizner |
 | rustc-hash | 1.1.0 | Apache-2.0/MIT | app | all | copyright its authors, see the crate (authors: The Rust Project Developers) |
 | rustc-hash | 2.1.3 | Apache-2.0 OR MIT | CLI and app | all | copyright its authors, see the crate (authors: The Rust Project Developers) |
 | rustix | 0.38.44 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | app | Linux | copyright its authors, see the crate (authors: Dan Gohman, Jakub Konka) |
@@ -580,14 +580,14 @@ at revision 45496d9288b063719ebeae4e0761273f7881b3d7 (the `rev =
 | rustls | 0.23.46 | Apache-2.0 OR ISC OR MIT | app | all | Copyright (c) 2016, Joseph Birr-Pixton <jpixton@gmail.com>; Copyright (c) 2016 Joseph Birr-Pixton <jpixton@gmail.com> |
 | rustls-pki-types | 1.15.1 | MIT OR Apache-2.0 | app | all | Copyright (c) 2023 Dirkjan Ochtman <dirkjan@ochtman.nl> |
 | scoped-tls | 1.0.1 | MIT/Apache-2.0 | app | Linux | Copyright (c) 2014 Alex Crichton |
-| scopeguard | 1.2.0 | MIT OR Apache-2.0 | CLI and app | all | Copyright (c) 2016-2019 Ulrik Sverdrup "bluss" and scopeguard developers |
+| scopeguard | 1.2.0 | MIT OR Apache-2.0 | app | all | Copyright (c) 2016-2019 Ulrik Sverdrup "bluss" and scopeguard developers |
 | sctk-adwaita | 0.10.1 | MIT | app | Linux | Copyright (c) 2022 Bartłomiej Maryńczak |
 | semver | 1.0.28 | MIT OR Apache-2.0 | app | all | copyright its authors, see the crate (authors: David Tolnay) |
 | serde | 1.0.230 | MIT OR Apache-2.0 | CLI and app | all | copyright its authors, see the crate (authors: Erick Tryzelaar, David Tolnay) |
 | serde_core | 1.0.230 | MIT OR Apache-2.0 | CLI and app | all | copyright its authors, see the crate (authors: Erick Tryzelaar, David Tolnay) |
 | serde_json | 1.0.157 | MIT OR Apache-2.0 | CLI and app | all | copyright its authors, see the crate (its Cargo.toml names no authors) |
 | servo_arc | 0.5.0 | MIT OR Apache-2.0 | app | all | copyright its authors, see the crate (authors: The Servo Project Developers) |
-| sha2 | 0.11.1 | MIT OR Apache-2.0 | CLI and app | all | Copyright (c) 2006-2009 Graydon Hoare; Copyright (c) 2009-2013 Mozilla Foundation; Copyright (c) 2016 Artyom Pavlov; Copyright (c) 2016-2026 The RustCrypto Project Developers |
+| sha2 | 0.11.3 | MIT OR Apache-2.0 | CLI and app | all | Copyright (c) 2006-2009 Graydon Hoare; Copyright (c) 2009-2013 Mozilla Foundation; Copyright (c) 2016 Artyom Pavlov; Copyright (c) 2016-2026 The RustCrypto Project Developers |
 | signal-hook-registry | 1.4.8 | MIT OR Apache-2.0 | app | Linux | Copyright (c) 2017 tokio-jsonrpc developers |
 | simd-adler32 | 0.3.10 | MIT | app | all | Copyright (c) [2021] [Marvin Countryman] |
 | simdutf8 | 0.1.5 | MIT OR Apache-2.0 | app | all | copyright its authors, see the crate (authors: Hans Kratz) |
@@ -614,7 +614,7 @@ at revision 45496d9288b063719ebeae4e0761273f7881b3d7 (the `rev =
 | syn | 3.0.6 | MIT OR Apache-2.0 | app | Linux | copyright its authors, see the crate (authors: David Tolnay) |
 | sys-locale | 0.3.2 | MIT OR Apache-2.0 | app | all | Copyright (c) 2021 1Password |
 | taffy | 0.14.0 (git: https://github.com/DioxusLabs/taffy, revision 7d33901cc383489d9945ae796a1ceed0a935ef66) | MIT | app | all | Copyright (c) 2018 Visly Inc.; Copyright (c) 2026 Taffy Authors |
-| tar | 0.4.46 | MIT OR Apache-2.0 | app | all | Copyright (c) The tar-rs Project Contributors |
+| tar | 0.4.47 | MIT OR Apache-2.0 | app | all | Copyright (c) The tar-rs Project Contributors |
 | tendril | 0.5.1 | MIT OR Apache-2.0 | app | all | Copyright (c) 2015 Keegan McAllister |
 | thin-vec | 0.2.20 | MIT OR Apache-2.0 | app | all | copyright its authors, see the crate (authors: Aria Beingessner) |
 | thiserror | 1.0.69 | MIT OR Apache-2.0 | app | Linux | copyright its authors, see the crate (authors: David Tolnay) |
@@ -626,7 +626,7 @@ at revision 45496d9288b063719ebeae4e0761273f7881b3d7 (the `rev =
 | tinyvec | 1.13.3 | Zlib OR Apache-2.0 OR MIT | CLI and app | all | Copyright (c) 2019 Daniel "Lokathor" Gee. |
 | tracing | 0.1.44 | MIT | app | all | Copyright (c) 2019 Tokio Contributors |
 | tracing-core | 0.1.36 | MIT | app | all | Copyright (c) 2019 Tokio Contributors |
-| trash | 5.4.0 | MIT | CLI and app | all | Copyright 2019 Artúr Barnabás Kovács |
+| trash | 5.4.2 | MIT | CLI and app | all | Copyright 2019 Artúr Barnabás Kovács |
 | tree_magic_mini | 3.2.2 | MIT | app | Linux | Copyright (c) 2017 Aaron Hancock |
 | ttf-parser | 0.25.1 | MIT OR Apache-2.0 | app | Linux | Copyright (c) 2018 Yevhenii Reizner |
 | type-map | 0.5.1 | MIT/Apache-2.0 | app | all | Copyright (c) 2022 Jacob Brown; Copyright (c) 2017-NOW Actix Team |
@@ -663,7 +663,7 @@ at revision 45496d9288b063719ebeae4e0761273f7881b3d7 (the `rev =
 | wayland-sys | 0.31.11 | MIT | app | Linux | Copyright (c) 2015 Elinor Berger |
 | web-time | 1.1.0 | MIT OR Apache-2.0 | app | all | Copyright (c) 2023 dAxpeDDa |
 | web_atoms | 0.3.0 | MIT OR Apache-2.0 | app | all | Copyright (c) 2014 The html5ever Project Developers |
-| webbrowser | 1.2.7 | MIT OR Apache-2.0 | app | all | Copyright (c) 2015-2022 Amod Malviya |
+| webbrowser | 1.2.8 | MIT OR Apache-2.0 | app | all | Copyright (c) 2015-2022 Amod Malviya |
 | weezl | 0.1.12 | MIT OR Apache-2.0 | app | all | Copyright (c) HeroicKatora 2020 |
 | wgpu | 30.0.1 | MIT OR Apache-2.0 | app | all | Copyright (c) 2025 The gfx-rs developers |
 | wgpu-core | 30.0.1 | MIT OR Apache-2.0 | app | all | Copyright (c) 2025 The gfx-rs developers |
@@ -681,13 +681,13 @@ at revision 45496d9288b063719ebeae4e0761273f7881b3d7 (the `rev =
 | windows-result | 0.4.1 | MIT OR Apache-2.0 | CLI and app | Windows | Copyright (c) Microsoft Corporation. |
 | windows-strings | 0.5.1 | MIT OR Apache-2.0 | CLI and app | Windows | Copyright (c) Microsoft Corporation. |
 | windows-sys | 0.52.0 | MIT OR Apache-2.0 | app | Windows | Copyright (c) Microsoft Corporation. |
-| windows-sys | 0.60.2 | MIT OR Apache-2.0 | CLI and app | Windows | Copyright (c) Microsoft Corporation. |
-| windows-sys | 0.61.2 | MIT OR Apache-2.0 | app | Windows | Copyright (c) Microsoft Corporation. |
+| windows-sys | 0.60.2 | MIT OR Apache-2.0 | app | Windows | Copyright (c) Microsoft Corporation. |
+| windows-sys | 0.61.2 | MIT OR Apache-2.0 | CLI and app | Windows | Copyright (c) Microsoft Corporation. |
 | windows-targets | 0.52.6 | MIT OR Apache-2.0 | app | Windows | Copyright (c) Microsoft Corporation. |
-| windows-targets | 0.53.5 | MIT OR Apache-2.0 | CLI and app | Windows | Copyright (c) Microsoft Corporation. |
+| windows-targets | 0.53.5 | MIT OR Apache-2.0 | app | Windows | Copyright (c) Microsoft Corporation. |
 | windows-threading | 0.2.1 | MIT OR Apache-2.0 | CLI and app | Windows | Copyright (c) Microsoft Corporation. |
 | windows_x86_64_msvc | 0.52.6 | MIT OR Apache-2.0 | app | Windows | Copyright (c) Microsoft Corporation. |
-| windows_x86_64_msvc | 0.53.1 | MIT OR Apache-2.0 | CLI and app | Windows | Copyright (c) Microsoft Corporation. |
+| windows_x86_64_msvc | 0.53.1 | MIT OR Apache-2.0 | app | Windows | Copyright (c) Microsoft Corporation. |
 | winnow | 1.0.4 | MIT | app | Linux | copyright its authors, see the crate (its Cargo.toml names no authors) |
 | wl-clipboard-rs | 0.9.4 | MIT OR Apache-2.0 | app | Linux | Copyright (c) 2019 Ivan Molodetskikh |
 | wuff | 0.2.10 | MIT | app | all | copyright its authors, see the crate (authors: Nico Burns) |
@@ -707,7 +707,7 @@ at revision 45496d9288b063719ebeae4e0761273f7881b3d7 (the `rev =
 | zcheapstr | 1.1.0 | MIT | app | Linux | Copyright (c) 2026 Zeeshan Ali Khan & zcheapstr contributors |
 | zerocopy | 0.8.59 | BSD-2-Clause OR Apache-2.0 OR MIT | app | all | copyright its authors, see the crate (its Cargo.toml names no authors) |
 | zeroize | 1.9.0 | Apache-2.0 OR MIT | CLI and app | all | Copyright (c) 2018-2026 The RustCrypto Project Developers |
-| zip | 9.7.3 | MIT | CLI and app | all | Copyright (c) 2014 Mathijs van de Nes |
+| zip | 9.9.0 | MIT | CLI and app | all | Copyright (c) 2014 Mathijs van de Nes |
 | zmij | 1.0.23 | MIT | CLI and app | all | copyright its authors, see the crate (authors: David Tolnay) |
 | zune-core | 0.5.3 | MIT OR Apache-2.0 OR Zlib | app | all | Copyright (c) zune-image developers |
 | zune-jpeg | 0.5.15 | MIT OR Apache-2.0 OR Zlib | app | all | Copyright (c) zune-image developers |
