@@ -6,9 +6,9 @@
 //! classify.ts carried forty lines of accumulated rules; `isCueShaped` in
 //! extract.ts, used only by dual-dialogue detection, carried three; and
 //! `rescueCues` reasons from the document's roster instead. The first two
-//! disagreeing is not hypothetical, it shipped: a script whose lead is named
-//! "Q" rendered every ordinary Q cue correctly, because the classifier
-//! accepts a one-letter name, while the dual detector rejected it and
+//! disagreeing is not hypothetical, it shipped: a script whose lead has a
+//! one-letter name rendered every ordinary cue of theirs correctly, because
+//! the classifier accepts a one-letter name, while the dual detector rejected it and
 //! collapsed an entire scene into interleaved action.
 //!
 //! Same doctrine CLAUDE.md already applies to slug.ts and notes.ts: one copy

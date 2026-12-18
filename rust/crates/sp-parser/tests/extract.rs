@@ -196,9 +196,9 @@ mod group_items_into_lines {
 
     #[test]
     fn a_one_letter_character_name_still_anchors_a_dual_region() {
-        // Found in the wild 2026-09-16: a Final Draft script whose lead is named
-        // "Q". isCueShaped required two characters AND two letters, so a
-        // "ALANI  Q" cue row failed the dual test, the region was never entered,
+        // Found in the wild 2026-09-16: a Final Draft script whose lead has a
+        // one-letter name. isCueShaped required two characters AND two letters, so a
+        // "WREN  Z" cue row failed the dual test, the region was never entered,
         // and the two columns were Y-joined into one line each. The visible
         // damage was not a missing cue: it was every following speech fusing
         // with the other speaker's, and the rest of the scene reading as action,
@@ -209,10 +209,10 @@ mod group_items_into_lines {
         // number cannot reach this: it has no letters at all.
         let lines = group_items_into_lines(
             &[
-                item("ALANI", 194.0, 700.0),
-                item("Q", 432.0, 700.0),
-                item("Hang on--", 150.0, 688.0),
-                item("We talked about this.", 400.0, 688.0),
+                item("WREN", 194.0, 700.0),
+                item("Z", 432.0, 700.0),
+                item("Wait, the tide--", 150.0, 688.0),
+                item("It turns at four.", 400.0, 688.0),
                 item("She turns away.", 108.0, 640.0),
             ],
             612.0,
@@ -221,10 +221,10 @@ mod group_items_into_lines {
         assert_eq!(
             texts(&lines),
             [
-                "ALANI",
-                "Hang on--",
-                "Q",
-                "We talked about this.",
+                "WREN",
+                "Wait, the tide--",
+                "Z",
+                "It turns at four.",
                 "She turns away."
             ]
         );
@@ -1480,11 +1480,11 @@ mod repair_phantom_spaces {
 
     #[test]
     fn a_space_with_no_glyph_behind_it_is_removed() {
-        // "these men." is 10 glyphs of ink but 11 characters of string.
+        // "these two." is 10 glyphs of ink but 11 characters of string.
         // Three clean lines alongside, because the cell width is a median over
         // the page and a page with almost nothing on it should not produce one.
         let mut items = vec![
-            it("sit well with thes e men.", 24),
+            it("look hard at thes e maps.", 24),
             it("a normal line of dialogue here", 30),
             it("another perfectly ordinary line", 31),
             it("and a third one for the median", 30),
@@ -1492,14 +1492,14 @@ mod repair_phantom_spaces {
         let fixed = repair_phantom_spaces(
             &mut items,
             Some(&ops_for(&[
-                "sit well with these men.",
+                "look hard at these maps.",
                 "a normal line of dialogue here",
                 "another perfectly ordinary line",
                 "and a third one for the median",
             ])),
         );
         assert_eq!(fixed, 1);
-        assert_eq!(items[0].str, "sit well with these men.");
+        assert_eq!(items[0].str, "look hard at these maps.");
         assert_eq!(items[1].str, "a normal line of dialogue here");
     }
 
@@ -1512,7 +1512,7 @@ mod repair_phantom_spaces {
         // skips the repair. Three of the four known cases were skipped this way
         // and only the one run without a trailing space was fixed.
         let mut items = vec![
-            it("as we sl owly PAN AWAY.", 22),
+            it("as we sl owly ROW HOME.", 22),
             it("a normal line of dialogue here", 30),
             it("another perfectly ordinary line", 31),
             it("and a third one for the median", 30),
@@ -1520,14 +1520,14 @@ mod repair_phantom_spaces {
         let fixed = repair_phantom_spaces(
             &mut items,
             Some(&ops_for(&[
-                "as we slowly PAN AWAY. ",
+                "as we slowly ROW HOME. ",
                 "a normal line of dialogue here",
                 "another perfectly ordinary line",
                 "and a third one for the median",
             ])),
         );
         assert_eq!(fixed, 1);
-        assert_eq!(items[0].str, "as we slowly PAN AWAY.");
+        assert_eq!(items[0].str, "as we slowly ROW HOME.");
     }
 
     #[test]
@@ -1559,7 +1559,7 @@ mod repair_phantom_spaces {
         // Two runs on the page collapse to the same key. Picking one would be
         // a coin flip, so neither is applied.
         let mut items = vec![
-            it("thes e men.", 10),
+            it("thes e two.", 10),
             it("a normal line of dialogue here", 30),
             it("another perfectly ordinary line", 31),
             it("and a third one for the median", 30),
@@ -1567,21 +1567,21 @@ mod repair_phantom_spaces {
         let fixed = repair_phantom_spaces(
             &mut items,
             Some(&ops_for(&[
-                "these men.",
-                "these men.",
+                "these two.",
+                "these two.",
                 "a normal line of dialogue here",
                 "another perfectly ordinary line",
                 "and a third one for the median",
             ])),
         );
         assert_eq!(fixed, 0);
-        assert_eq!(items[0].str, "thes e men.");
+        assert_eq!(items[0].str, "thes e two.");
     }
 
     #[test]
     fn an_item_whose_ink_matches_its_string_is_never_touched() {
         let mut items = vec![
-            it("these men.", 10),
+            it("these two.", 10),
             it("a normal line of dialogue here", 30),
             it("another perfectly ordinary line", 31),
             it("and a third one for the median", 30),
@@ -1590,7 +1590,7 @@ mod repair_phantom_spaces {
             repair_phantom_spaces(
                 &mut items,
                 Some(&ops_for(&[
-                    "these men.",
+                    "these two.",
                     "a normal line of dialogue here",
                     "another perfectly ordinary line",
                     "and a third one for the median",
@@ -1602,9 +1602,9 @@ mod repair_phantom_spaces {
 
     #[test]
     fn no_operator_list_means_no_repair_not_a_crash() {
-        let mut items = vec![it("thes e men.", 10)];
+        let mut items = vec![it("thes e two.", 10)];
         assert_eq!(repair_phantom_spaces(&mut items, None), 0);
-        assert_eq!(items[0].str, "thes e men.");
+        assert_eq!(items[0].str, "thes e two.");
     }
 }
 

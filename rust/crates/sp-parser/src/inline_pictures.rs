@@ -326,19 +326,19 @@ mod tests {
         let mut els = vec![
             element(
                 ElementType::Action,
-                "Tap, \u{E000} like. Tap, \u{E001} like.",
+                "Ring, \u{E000} again. Ring, \u{E001} again.",
             ),
             element(ElementType::Character, "WREN \u{E000}"),
         ];
-        els[0].styled_text = Some("*Tap,* \u{E000} *like.*".to_owned());
+        els[0].styled_text = Some("*Ring,* \u{E000} *again.*".to_owned());
         write_inline_notes(&mut els, &names);
         assert_eq!(
             els[0].text,
-            "Tap, [[img: emoji-001.png inline]] like. Tap, like."
+            "Ring, [[img: emoji-001.png inline]] again. Ring, again."
         );
         assert_eq!(
             els[0].styled_text.as_deref(),
-            Some("*Tap,* [[img: emoji-001.png inline]] *like.*")
+            Some("*Ring,* [[img: emoji-001.png inline]] *again.*")
         );
         assert_eq!(els[1].text, "WREN");
     }

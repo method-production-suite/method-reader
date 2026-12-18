@@ -852,7 +852,7 @@ and the suite will say so if you forget.
 ### 10. Final Draft double-print dedup
 - **What:** FD double-prints (MORE)/(CONT'D) furniture at identical
   coordinates with a zero-width item between copies → text doubled
-  ("RYAN (CONT'D)RYAN (CONT'D)") and merges failed. Exact-overlap
+  ("WREN (CONT'D)WREN (CONT'D)") and merges failed. Exact-overlap
   duplicates deduped at extraction.
 - **Default:** always on; not an option (pure artifact fix). Log only.
 - **Code:** `rust/crates/sp-parser/src/extract.rs` (dup check in item join).
