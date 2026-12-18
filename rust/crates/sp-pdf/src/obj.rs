@@ -11,9 +11,10 @@
 use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use hayro_syntax::object::{MaybeRef, Object, ObjectIdentifier};
+use sp_parser::clock::Stopwatch;
 
 /// An indirect reference. `num` is wider than hayro-syntax's unsigned
 /// object number so that a reference read from a content stream keeps
@@ -228,8 +229,10 @@ pub struct XRef<'p> {
     cmap_budget: Cell<u64>,
     /// What is left of [`WORK_BUDGET`].
     work: Cell<u64>,
-    /// When reading pages has to end, and whether it has.
-    deadline: Instant,
+    /// How long reading pages has taken and may take, and whether that is
+    /// up. A build with no clock (`sp_parser::clock`) never runs out.
+    started: Stopwatch,
+    time: Duration,
     time_up: Cell<bool>,
     /// Whether a limit has left part of the document unread.
     limit_hit: Cell<bool>,
@@ -272,7 +275,8 @@ impl<'p> XRef<'p> {
             cache: RefCell::new(HashMap::new()),
             cmap_budget: Cell::new(crate::cmap::CMAP_BUDGET),
             work: Cell::new(WORK_BUDGET),
-            deadline: Instant::now() + time,
+            started: Stopwatch::start(),
+            time,
             time_up: Cell::new(false),
             limit_hit: Cell::new(false),
         }
@@ -306,7 +310,7 @@ impl<'p> XRef<'p> {
         if saves > MAX_SAVES {
             self.limit_hit.set(true);
         }
-        if !self.time_up.get() && Instant::now() >= self.deadline {
+        if !self.time_up.get() && self.started.elapsed() >= self.time {
             self.time_up.set(true);
             self.limit_hit.set(true);
         }
