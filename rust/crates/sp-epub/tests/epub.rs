@@ -552,7 +552,7 @@ mod page_markers_in_xhtml {
     fn a_trailing_marker_with_no_block_to_ride_in_is_dropped() {
         assert!(
             !first_xhtml("INT. A - DAY\n\nAnne crosses the room.\n\n= pg 48\n")
-                .contains("page-marker")
+                .contains("id=\"pg48\"")
         );
     }
 
@@ -588,21 +588,72 @@ mod page_markers_in_xhtml {
         ));
     }
 
+    fn labels(body: &sp_epub::BookBody) -> Vec<&str> {
+        body.page_list.iter().map(|p| p.label.as_str()).collect()
+    }
+
     #[test]
-    fn a_page_of_dialogue_alone_gives_way_to_the_next_page_number() {
-        // Page 3 holds only speech, so page 4 begins before any description:
-        // 3 is skipped, and the page list does not point at it.
+    fn a_page_of_dialogue_alone_shares_the_next_description_with_its_neighbour() {
+        // Page 3 holds only speech, so page 4 begins before any description.
+        // Both land on it: one number to read, an anchor for each page, and
+        // nothing in or beside a speech.
         let body = default_body(
-            "INT. A - DAY\n\nAction.\n\n= pg 3\n\n@LOU\nHello.\n\n= pg 4\n\n@SYD\nHi.\n\nThey sit.\n",
+            "INT. A - DAY\n\n= pg 2\n\nAction.\n\n= pg 3\n\n@LOU\nHello.\n\n= pg 4\n\n@SYD\nHi.\n\nThey sit.\n",
         );
         let xhtml = &body.files[0].xhtml;
-        assert!(!xhtml.contains(">3.</span>"));
-        assert!(matches(
-            xhtml,
-            r#"<p class="action"><span[^>]*class="page-marker"[^>]*>4\.</span>They sit\.</p>"#
-        ));
-        let labels: Vec<&str> = body.page_list.iter().map(|p| p.label.as_str()).collect();
-        assert_eq!(labels, ["4"]);
+        assert!(
+            xhtml.contains(
+                "<p class=\"action\">\
+                 <span epub:type=\"pagebreak\" role=\"doc-pagebreak\" id=\"pg3\" title=\"3\"></span>\
+                 <span epub:type=\"pagebreak\" role=\"doc-pagebreak\" id=\"pg4\" title=\"4\" class=\"page-marker\">3\u{2013}4.</span>\
+                 They sit.</p>"
+            ),
+            "{xhtml}"
+        );
+        for speech in xhtml.split("<div class=\"dialogue-block\">").skip(1) {
+            let speech = speech.split("</div>").next().unwrap();
+            assert!(!speech.contains("pagebreak"), "{speech}");
+        }
+        assert_eq!(labels(&body), ["1", "2", "3", "4"]);
+    }
+
+    #[test]
+    fn a_run_of_dialogue_pages_shows_as_one_range_and_lists_every_page() {
+        let body = default_body(
+            "INT. A - DAY\n\nAction.\n\n= pg 2\n\n@LOU\nOne.\n\n= pg 3\n\n@SYD\nTwo.\n\n= pg 4\n\n@LOU\nThree.\n\nINT. B - DAY\n\nThey sit.\n",
+        );
+        let xhtml = &body.files[0].xhtml;
+        assert!(xhtml.contains(">2\u{2013}4.</span>They sit."), "{xhtml}");
+        assert_eq!(xhtml.matches("class=\"page-marker\"").count(), 2);
+        assert_eq!(labels(&body), ["1", "2", "3", "4"]);
+    }
+
+    #[test]
+    fn pages_that_do_not_follow_on_are_not_shown_as_a_range() {
+        // One character's scenes skip pages the book does not hold.
+        let body = default_body(
+            "= pg 2\n\nINT. A - DAY\n\n@LOU\nOne.\n\n= pg 3\n\n@LOU\nTwo.\n\n= pg 47\n\nINT. B - DAY\n\nThey sit.\n",
+        );
+        let xhtml = &body.files.last().unwrap().xhtml;
+        assert!(
+            xhtml.contains(">2\u{2013}3, 47.</span>They sit."),
+            "{xhtml}"
+        );
+        assert_eq!(labels(&body), ["2", "3", "47"]);
+    }
+
+    #[test]
+    fn the_page_a_script_opens_on_is_numbered_too() {
+        // The .fountain marks every page but the one it opens on.
+        let body = default_body("INT. A - DAY\n\nAction.\n\n= pg 2\n\nMore.\n");
+        assert!(body.files[0].xhtml.contains(">1.</span>Action."));
+        assert_eq!(labels(&body), ["1", "2"]);
+    }
+
+    #[test]
+    fn a_script_whose_first_marker_comes_first_claims_no_page_before_it() {
+        let body = default_body("= pg 5\n\nINT. A - DAY\n\nAction.\n");
+        assert_eq!(labels(&body), ["5"]);
     }
 
     #[test]
@@ -624,6 +675,7 @@ mod page_markers_in_xhtml {
         assert_eq!(
             list,
             pairs(&[
+                ("11", "text/body001.xhtml#pg11"),
                 ("12", "text/body001.xhtml#pg12"),
                 ("13", "text/body001.xhtml#pg13")
             ])
@@ -651,16 +703,13 @@ mod page_markers_in_xhtml {
                 .expect("the file it names");
             assert!(file.xhtml.contains(&format!("id=\"{fragment}\"")));
         }
-        assert_eq!(body.page_list[1].href, "text/body002.xhtml#pg13");
+        assert_eq!(body.page_list[2].href, "text/body002.xhtml#pg13");
     }
 
     #[test]
     fn a_dropped_trailing_marker_never_reaches_the_page_list() {
-        assert!(
-            default_body("INT. A - DAY\n\nShe waits.\n\n= pg 48\n")
-                .page_list
-                .is_empty()
-        );
+        let body = default_body("INT. A - DAY\n\nShe waits.\n\n= pg 48\n");
+        assert_eq!(labels(&body), ["47"]);
     }
 
     #[test]
@@ -814,7 +863,7 @@ mod figures {
             r#"<p class="action"><span[^>]*class="page-marker"[^>]*>7\.</span>After\.</p>"#
         ));
         let labels: Vec<&str> = body.page_list.iter().map(|p| p.label.as_str()).collect();
-        assert_eq!(labels, ["7"]);
+        assert_eq!(labels, ["6", "7"]);
     }
 
     /// toFountain writes a title card's note above the first scene heading.
