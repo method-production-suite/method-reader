@@ -6,14 +6,15 @@
 //! [`MAX_STREAM`]. The streams this crate decodes for itself, cross-reference
 //! and object streams, may come to [`MAX_OWN_STREAM`] each and [`MAX_OWN`] in
 //! all for one document. Past either, the stream fails to decode. Searching a file for its
-//! objects has a time limit.
+//! objects has a time limit, except in a build for the browser
+//! (`wasm32-unknown-unknown`), which has no clock to time it by.
 //!
 //! The state is per thread, and [`crate::Pdf::new`] starts it again: a document
 //! is read on the thread that opened it.
 
 use alloc::borrow::Cow;
 use core::cell::Cell;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 // Nothing here limits these: the other Flate decoder and the image decoders.
 #[cfg(any(feature = "unsafe", feature = "images", not(feature = "std")))]
@@ -104,14 +105,34 @@ pub(crate) fn spend(n: usize) -> bool {
     !over(n, left)
 }
 
-/// When a search of the file for its objects that starts now has to end.
-pub(crate) fn search_deadline() -> Instant {
-    Instant::now() + SEARCH_TIME.get()
+/// When a search of the file for its objects has to end. A build for the
+/// browser has no clock (`Instant::now` panics there), so its searches have
+/// no time limit.
+#[derive(Clone, Copy)]
+pub(crate) struct Deadline {
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+    at: std::time::Instant,
+}
+
+/// The deadline of a search that starts now.
+pub(crate) fn search_deadline() -> Deadline {
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+    return Deadline {
+        at: std::time::Instant::now() + SEARCH_TIME.get(),
+    };
+    #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+    Deadline {}
 }
 
 /// Whether a search's time is up, noting it if so.
-pub(crate) fn late(deadline: Instant) -> bool {
-    let late = Instant::now() >= deadline;
+pub(crate) fn late(deadline: Deadline) -> bool {
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+    let late = std::time::Instant::now() >= deadline.at;
+    #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+    let late = {
+        let Deadline {} = deadline;
+        false
+    };
     if late {
         HIT.set(true);
     }

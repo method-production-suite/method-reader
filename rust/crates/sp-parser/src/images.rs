@@ -29,7 +29,6 @@
 
 use std::borrow::Borrow;
 use std::collections::HashMap;
-use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
 use sp_model::RawImage;
@@ -431,7 +430,7 @@ pub(crate) fn encode_placement(
     run: &mut ImageRun,
     fetch: Option<&FetchImage<'_>>,
 ) -> Option<EncodedImage> {
-    let started = Instant::now();
+    let started = crate::clock::Stopwatch::start();
     let result = (|| {
         // Pixels not read with the page are fetched now, inside the timed
         // region: decoding is part of what the budget charges, as waiting

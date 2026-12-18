@@ -31,6 +31,7 @@ pub mod align;
 pub mod artwork;
 pub mod boilerplate;
 pub mod classify;
+pub mod clock;
 pub mod cue;
 pub mod extract;
 pub mod facts;
