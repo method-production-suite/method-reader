@@ -13,8 +13,8 @@ use std::sync::LazyLock;
 use sp_fountain::js::trim;
 use sp_fountain::jsre::{self, Regex};
 use sp_fountain::{
-    fmt_classes, inline_images, is_inline_img_note, is_mini_slug, pick_cover, renders_image,
-    strip_notes, take_inline_images, title_page_range,
+    fmt_classes, inline_images, is_inline_img_note, is_mini_slug, opening_page, page_marker_label,
+    pick_cover, renders_image, strip_notes, take_inline_images, title_page_range,
 };
 use sp_model::{Dual, FormatOptions, ImageRef, Token, TokenType};
 
@@ -177,10 +177,11 @@ fn xhtml_doc(title: &str, body: &str) -> String {
     )
 }
 
-/// A page marker waiting for a block to ride inside, carried ACROSS scene
-/// sections so a marker at a scene seam attaches to the next heading.
+/// The page numbers waiting for a description to ride inside, carried
+/// ACROSS scene sections. More than one waits when a page holds no
+/// description at all: they land together.
 struct MarkerState {
-    pending: Option<(String, String)>,
+    pending: Vec<String>,
     /// Labels that landed in the blocks of the current section.
     landed: Vec<String>,
 }
@@ -242,6 +243,41 @@ impl Art<'_> {
     }
 }
 
+/// Page labels as a person writes them: pages that follow on as a range, the
+/// rest apart ("2–3, 47"). A book of one character's scenes skips pages.
+fn page_runs(labels: &[String]) -> String {
+    let follows = |a: &str, b: &str| matches!((a.parse::<u32>(), b.parse::<u32>()), (Ok(a), Ok(b)) if a.checked_add(1) == Some(b));
+    labels
+        .chunk_by(|a, b| follows(a, b))
+        .map(|run| match run {
+            [first, .., last] => format!("{first}\u{2013}{last}"),
+            _ => run.concat(),
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// The waiting page numbers as markup: one visible number, and one page
+/// anchor for each page. Pages of speech alone have no description to carry
+/// their own number, so theirs shows as part of the next one ("9–13.") and
+/// their anchors, which hold no text, sit just before it.
+fn page_markers(labels: &[String]) -> String {
+    let Some((last, passed)) = labels.split_last() else {
+        return String::new();
+    };
+    let anchor = |label: &str, rest: &str| {
+        let esc = escape_xml(label);
+        format!(
+            "<span epub:type=\"pagebreak\" role=\"doc-pagebreak\" id=\"pg{esc}\" \
+             title=\"{esc}\"{rest}</span>"
+        )
+    };
+    let mut html: String = passed.iter().map(|l| anchor(l, ">")).collect();
+    let shown = escape_xml(&page_runs(labels));
+    html.push_str(&anchor(last, &format!(" class=\"page-marker\">{shown}.")));
+    html
+}
+
 /// `/^<(p|h[1-6]|div)\b[^>]*>/`: the length of a block's opening tag, in
 /// bytes.
 fn opening_tag_len(s: &str) -> Option<usize> {
@@ -269,24 +305,22 @@ impl Blocks<'_> {
         }
     }
 
-    /// A block, with the pending page marker slipped inside its opening tag
+    /// A block, with the waiting page numbers slipped inside its opening tag
     /// when the block is description. Any other block leaves it waiting: on
     /// a Kindle's KFX book a number in or beside a speech let its cue strand
     /// at a page's foot, and one on a heading sits on a keep chain too
-    /// (registry #13a, 2026-10-29). A newer page number replaces a waiting
-    /// one, which is then never shown or listed.
+    /// (registry #13a, 2026-10-29). A page with no description waits with
+    /// the next page's number, so none is lost.
     fn emit(&mut self, mut s: String) {
         if !s.starts_with("<p class=\"action") {
             self.place(s);
             return;
         }
-        if let Some((label, html)) = self.markers.pending.take() {
-            if let Some(open) = opening_tag_len(&s) {
-                s.insert_str(open, &html);
-                self.markers.landed.push(label);
-            } else {
-                self.markers.pending = Some((label, html));
-            }
+        if !self.markers.pending.is_empty()
+            && let Some(open) = opening_tag_len(&s)
+        {
+            s.insert_str(open, &page_markers(&self.markers.pending));
+            self.markers.landed.append(&mut self.markers.pending);
         }
         self.place(s);
     }
@@ -458,14 +492,7 @@ fn render_blocks(
                     .captures(trim(&text))
                     .and_then(|m| m[1].clone())
                 {
-                    let esc = escape_xml(&label);
-                    out.markers.pending = Some((
-                        label,
-                        format!(
-                            "<span epub:type=\"pagebreak\" role=\"doc-pagebreak\" id=\"pg{esc}\" \
-                             title=\"{esc}\" class=\"page-marker\">{esc}.</span>"
-                        ),
-                    ));
+                    out.markers.pending.push(label);
                 }
             }
             TokenType::Note => {
@@ -552,6 +579,28 @@ struct SceneSection {
     page_labels: Vec<String>,
 }
 
+/// The page the script opens on, when the script has something on it: a
+/// marker ahead of everything else starts the script on its own page.
+fn opening_page_of(body: &[&Token]) -> Option<String> {
+    let first = body.iter().find(|t| {
+        t.kind == TokenType::SceneHeading
+            || t.kind == TokenType::Action
+            || t.kind == TokenType::Character
+            || t.kind == TokenType::Centered
+            || t.kind == TokenType::Transition
+            || (t.kind == TokenType::Synopsis && page_marker_label(t.text_or_empty()).is_some())
+    })?;
+    if first.kind == TokenType::Synopsis {
+        return None;
+    }
+    let tokens: Vec<Token> = body
+        .iter()
+        .filter(|t| t.kind == TokenType::Synopsis)
+        .map(|&t| t.clone())
+        .collect();
+    opening_page(&tokens)
+}
+
 /// `tokensToBody(tokens, opts)`: split body tokens into anchored scene
 /// sections, then pack sections into as few files as the budget allows.
 /// Content before the first scene heading becomes an "Opening" section; a
@@ -602,9 +651,10 @@ pub fn tokens_to_body(tokens: &[Token], opts: &BodyOptions<'_>) -> BookBody {
     }
 
     // One marker state for the whole script: a marker at the tail of one
-    // scene rides into the first block of the next.
+    // scene rides into the next. It opens with the page the script starts
+    // on, which the .fountain leaves to be read from the first marker.
     let mut markers = MarkerState {
-        pending: None,
+        pending: opening_page_of(&body).into_iter().collect(),
         landed: Vec::new(),
     };
     let sections: Vec<SceneSection> = groups

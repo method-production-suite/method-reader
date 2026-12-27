@@ -21,7 +21,7 @@ use std::fs;
 use serde::Serialize;
 use sp_epub::preview_with_bold_speech;
 use sp_fdx::{is_scene, text_runs};
-use sp_fountain::{image_note_files, page_marker_label, strip_notes, tokenize};
+use sp_fountain::{image_note_files, opening_page, page_marker_label, strip_notes, tokenize};
 use sp_model::{FormatOptions, Token, TokenType};
 
 use super::library::{LibraryScript, listed_script};
@@ -167,7 +167,8 @@ fn is_in(section: &[&Token], name: &str, key: &str) -> bool {
 /// `tokens` with only the title page and the scenes `name` is in. What
 /// comes before the first heading is kept by the same test. A kept scene
 /// opening on a page whose marker sat in a dropped scene gets that marker
-/// again just before its heading.
+/// again just before its heading; one on the page the script opens on, which
+/// the .fountain leaves unmarked, gets a marker for that page.
 pub fn sides_of(tokens: &[Token], name: &str) -> Sides {
     let key = name.to_uppercase();
     let mut sides = Sides {
@@ -184,16 +185,17 @@ pub fn sides_of(tokens: &[Token], name: &str) -> Sides {
             section.push(t);
         }
     }
-    let mut dropped_marker: Option<&Token> = None;
+    let mut dropped_marker: Option<Token> = opening_page(tokens)
+        .map(|page| Token::with_text(TokenType::Synopsis, format!("pg {page}")));
     for (i, section) in sections.iter().enumerate() {
         if is_in(section, name, &key) {
-            sides.tokens.extend(dropped_marker.take().cloned());
+            sides.tokens.extend(dropped_marker.take());
             sides.tokens.extend(section.iter().map(|t| (*t).clone()));
             sides.scenes += u32::from(i > 0);
         } else if let Some(marker) = section.iter().rfind(|t| {
             t.kind == TokenType::Synopsis && page_marker_label(t.text_or_empty()).is_some()
         }) {
-            dropped_marker = Some(marker);
+            dropped_marker = Some((*marker).clone());
         }
     }
     sides
