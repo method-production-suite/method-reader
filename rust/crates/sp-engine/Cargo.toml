@@ -33,7 +33,7 @@ regex.workspace = true
 # nothing here reads); Windows needs one COM threading feature named, and
 # the default's is kept; Linux needs "freedesktop" named, or trash 5.4 has
 # no Linux trash at all and does not compile there.
-trash = { version = "=5.4.0", default-features = false, features = ["coinit_apartmentthreaded", "freedesktop"] }
+trash = { version = "=5.4.2", default-features = false, features = ["coinit_apartmentthreaded", "freedesktop"] }
 
 [target.'cfg(unix)'.dependencies]
 # Safe wrappers for the two process-group calls a Calibre timeout needs
